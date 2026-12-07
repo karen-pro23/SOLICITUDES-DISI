@@ -77,6 +77,12 @@ function KanbanCardView({
           <span className="kanban-card-label">Solicitante</span>
           <span className="kanban-card-value">{req.created_by_name}</span>
         </div>
+        {req.created_by_cedula && (
+          <div className="kanban-card-row">
+            <span className="kanban-card-label">Cédula</span>
+            <span className="kanban-card-value" style={{ fontFamily: 'monospace' }}>{req.created_by_cedula}</span>
+          </div>
+        )}
         <div className="kanban-card-row">
           <span className="kanban-card-label">Departamento</span>
           <span className="kanban-card-value">{req.department_name || 'Sin departamento'}</span>

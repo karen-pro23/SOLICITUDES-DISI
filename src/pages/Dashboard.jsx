@@ -393,7 +393,7 @@ export default function Dashboard() {
         <form onSubmit={handleSearch} className="search-form" style={{ maxWidth: '320px' }}>
           <input
             type="text"
-            placeholder="Buscar ticket o descripción..."
+            placeholder="Buscar ticket, cédula, nombre..."
             value={filters.search}
             onChange={(e) => setFilters((prev) => ({ ...prev, search: e.target.value.toLocaleUpperCase() }))}
           />
@@ -480,6 +480,11 @@ export default function Dashboard() {
                           <div className="user-avatar">{initial}</div>
                           <div>
                             <div className="user-name">{req.created_by_name || 'Usuario'}</div>
+                            {req.created_by_cedula && (
+                              <div className="user-cedula" style={{ fontSize: '0.75rem', color: '#475569', fontFamily: 'monospace', fontWeight: 500 }}>
+                                C.I. {req.created_by_cedula}
+                              </div>
+                            )}
                             <div className="user-dept">{req.department_name || ''}</div>
                           </div>
                         </div>
@@ -586,8 +591,11 @@ export default function Dashboard() {
                         </div>
                         <div className="kanban-card-title">{req.process_description?.substring(0, 60)}...</div>
                         <div className="kanban-card-footer">
-                          <span className="kanban-card-user" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                          <span className="kanban-card-user" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', flexWrap: 'wrap' }}>
                             <User size={12} /> {req.created_by_name || '—'}
+                            {req.created_by_cedula && (
+                              <span style={{ fontSize: '0.7rem', color: '#64748b', fontFamily: 'monospace' }}>({req.created_by_cedula})</span>
+                            )}
                           </span>
                           {req.assigned_to_name && (
                             <span className="kanban-card-assigned">→ {req.assigned_to_name}</span>

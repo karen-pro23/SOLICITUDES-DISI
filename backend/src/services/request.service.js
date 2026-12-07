@@ -140,6 +140,7 @@ async function findAll(filters, userId, userRole, userDeptId, isBoss, isDeptBoss
 
   let querySql = `SELECT r.*, 
              creator.full_name as created_by_name,
+             creator.cedula as created_by_cedula,
              assignee.full_name as assigned_to_name,
              m.name as module_name,
              m.is_systems,
@@ -234,6 +235,7 @@ async function findAll(filters, userId, userRole, userDeptId, isBoss, isDeptBoss
 async function findById(requestId, userRole, userDeptId, isBoss, userId, isDeptBoss = false, userAreaId = null) {
   let sql = `SELECT r.*,
              creator.full_name as created_by_name,
+             creator.cedula as created_by_cedula,
              assignee.full_name as assigned_to_name,
              m.name as module_name,
              m.is_systems,

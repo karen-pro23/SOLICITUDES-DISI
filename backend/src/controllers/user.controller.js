@@ -29,6 +29,14 @@ async function getByArea(req, res, next) {
   } catch (err) { next(err); }
 }
 
+async function searchRequesters(req, res, next) {
+  try {
+    const { q } = req.query;
+    const requesters = await userService.searchRequesters(q);
+    res.json({ requesters });
+  } catch (err) { next(err); }
+}
+
 async function create(req, res, next) {
   try {
     const { fullName, email, password, role, departmentId, areaId, cedula, es_jefe } = req.body;
@@ -61,4 +69,4 @@ async function remove(req, res, next) {
   } catch (err) { next(err); }
 }
 
-module.exports = { getAll, getById, getByDepartment, getByArea, create, update, remove };
+module.exports = { getAll, getById, getByDepartment, getByArea, searchRequesters, create, update, remove };

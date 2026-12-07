@@ -1110,3 +1110,82 @@
 .success-message-attention p {
   color: #1e40af;
 }
+
+/* ── Autocompletado de Solicitante (Admin) ────────────────── */
+.requester-autocomplete-wrap {
+  position: relative;
+}
+
+.requester-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.75rem;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 0.35rem;
+}
+
+.requester-dropdown-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.6rem 0.75rem;
+  border: none;
+  border-radius: 0.5rem;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.requester-dropdown-item:hover,
+.requester-dropdown-item.is-active {
+  background: #eff6ff;
+}
+
+.requester-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.requester-item-name {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.requester-item-cedula {
+  font-size: 0.75rem;
+  font-family: monospace;
+  font-weight: 600;
+  color: #1d4ed8;
+  background: #dbeafe;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.requester-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.requester-dropdown-empty {
+  padding: 0.875rem;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: #64748b;
+}

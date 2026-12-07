@@ -32,7 +32,7 @@ async function findAll(filters = {}) {
     values.push(filters.status);
   }
   if (filters.search) {
-    conditions.push(`(r.ticket_code ILIKE $${idx} OR creator.full_name ILIKE $${idx} OR r.process_description ILIKE $${idx} OR r.extension ILIKE $${idx})`);
+    conditions.push(`(r.ticket_code ILIKE $${idx} OR creator.full_name ILIKE $${idx} OR creator.cedula ILIKE $${idx} OR r.process_description ILIKE $${idx} OR r.extension ILIKE $${idx})`);
     values.push(`%${filters.search}%`);
     idx++;
   }
@@ -50,7 +50,7 @@ async function findAll(filters = {}) {
   const limit = Math.min(parseInt(filters.limit, 10) || 20, 100);
 
   const result = await pool.query(
-    `SELECT r.*, creator.full_name as requester_name, assignee.full_name as technician_name
+    `SELECT r.*, creator.full_name as requester_name, creator.cedula as requester_cedula, assignee.full_name as technician_name
      ${sql}
      ${where}
      ORDER BY r.created_at DESC

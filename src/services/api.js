@@ -243,6 +243,11 @@ export async function getUsersByArea(areaId) {
   return data.users;
 }
 
+export async function searchRequesters(query) {
+  const { data } = await api.get('/admin/users/search-requesters', { params: { q: query } });
+  return data.requesters;
+}
+
 export async function createUser(userData) {
   const { data } = await api.post('/admin/users', userData);
   return data.user;

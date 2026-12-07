@@ -321,7 +321,7 @@ export default function ServiceTicketDashboard() {
         <>
           {/* Toolbar */}
           <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
-            <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar ticket, nombre..."
+            <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar ticket, cédula, nombre..."
               style={{ flex: 1, minWidth: '200px', padding: '0.5rem 0.875rem', border: '1px solid #e2e8f0', borderRadius: '10px', fontSize: '0.8125rem' }} />
             <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)}
               style={{ padding: '0.5rem 2rem 0.5rem 0.75rem', border: '1px solid #e2e8f0', borderRadius: '10px', fontSize: '0.8125rem', background: 'white' }}>
@@ -373,6 +373,9 @@ export default function ServiceTicketDashboard() {
                           </td>
                           <td>
                             <div style={{ fontWeight: 600, fontSize: '0.8125rem' }}>{t.requester_name || t.created_by_name}</div>
+                            {t.requester_cedula && (
+                              <div style={{ fontSize: '0.7rem', color: '#475569', fontFamily: 'monospace', fontWeight: 500 }}>C.I. {t.requester_cedula}</div>
+                            )}
                             <div style={{ fontSize: '0.6875rem', color: '#94a3b8' }}>{t.department_name || ''}</div>
                           </td>
                           <td className="col-optional"><code style={{ fontSize: '0.75rem', color: '#6366f1', background: '#eef2ff', padding: '0.1rem 0.375rem', borderRadius: '4px' }}>{t.extension || '-'}</code></td>

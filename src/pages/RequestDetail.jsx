@@ -445,6 +445,12 @@ export default function RequestDetail({ requestId: propRequestId, onClose, onUpd
                 <span className="meta-value">{request.created_by_name}</span>
               </div>
               <div className="meta-item">
+                <span className="meta-label">Cédula</span>
+                <span className="meta-value" style={{ fontFamily: 'monospace' }}>
+                  {request.created_by_cedula || 'No registrada'}
+                </span>
+              </div>
+              <div className="meta-item">
                 <span className="meta-label">Departamento</span>
                 <span className="meta-value">{request.department_name}</span>
               </div>
