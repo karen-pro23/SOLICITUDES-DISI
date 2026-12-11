@@ -4,7 +4,17 @@ const pool = require('../db/pool');
 
 const VALID_PRIORITIES = ['baja', 'media', 'alta'];
 
-async function findAll(filters, userId, userRole, userDeptId, isBoss, isDeptBoss = false) {
+// Devuelve el área del actor para el rol jefe_area. El token ya incluye areaId;
+// los tokens antiguos pueden no traerla, así que en ese caso la consultamos en
+// la BD (una sola consulta barata) sin modificar la forma del token.
+async function getActorAreaId(userId, userRole, userAreaId = null) {
+  if (userRole !== 'jefe_area') return userAreaId || null;
+  if (userAreaId) return userAreaId;
+  const result = await pool.query('SELECT area_id FROM users WHERE user_id = $1', [userId]);
+  return result.rows[0] && result.rows[0].area_id ? result.rows[0].area_id : null;
+}
+
+async function findAll(filters, userId, userRole, userDeptId, isBoss, isDeptBoss = false, userAreaId = null) {
   let baseSql = `FROM requests r
                  LEFT JOIN users creator ON creator.user_id = r.created_by
                  LEFT JOIN users assignee ON assignee.user_id = r.assigned_to
@@ -24,8 +34,15 @@ async function findAll(filters, userId, userRole, userDeptId, isBoss, isDeptBoss
     case 'admin':
     case 'director':
     case 'sub_director':
-    case 'recepcion':
       // Ven TODO — sin filtros
+      break;
+
+    case 'recepcion':
+      // Su bandeja es SOLO la cola de filtrar: las que esperan decidir
+      // (derivar a un área o rechazar). No ve el listado general.
+      // Para responder en mostrador: consulta puntual por id (findById) o
+      // búsqueda por cédula/código en /buscar.
+      conditions.push(`r.status = 'PENDIENTE'`);
       break;
 
     case 'jefe_st':
@@ -33,18 +50,20 @@ async function findAll(filters, userId, userRole, userDeptId, isBoss, isDeptBoss
       conditions.push(`r.request_type_id = 8`);
       break;
 
-    case 'recepcion':
-      // Ven TODAS las solicitudes (para poder asignarlas)
-      break;
-
-    case 'jefe_area':
-      // Ven las solicitudes de SU área
-      if (userDeptId) {
-        conditions.push(`(r.area_id IN (SELECT area_id FROM areas WHERE department_id = $${idx}) OR (r.created_by = $${idx + 1} AND r.area_id IS NULL))`);
-        values.push(userDeptId, userId);
+    case 'jefe_area': {
+      // Ve las solicitudes de SU área, las que él creó sin derivar y las asignadas a él
+      const actorAreaId = await getActorAreaId(userId, userRole, userAreaId);
+      if (actorAreaId) {
+        conditions.push(`(r.area_id = $${idx} OR (r.created_by = $${idx + 1} AND r.area_id IS NULL) OR r.assigned_to = $${idx + 1})`);
+        values.push(actorAreaId, userId);
         idx += 2;
+      } else {
+        conditions.push(`((r.created_by = $${idx} AND r.area_id IS NULL) OR r.assigned_to = $${idx})`);
+        values.push(userId);
+        idx += 1;
       }
       break;
+    }
 
     case 'developer':
     case 'tecnico':
@@ -67,7 +86,10 @@ async function findAll(filters, userId, userRole, userDeptId, isBoss, isDeptBoss
       break;
   }
 
-  if (filters.status) {
+  // En recepción el estado ya está fijado arriba a PENDIENTE: aplicar además
+  // el filtro del usuario generaría `status = X AND status = 'PENDIENTE'` (lista
+  // vacía) o, peor, abriría otra cola con un ?status= armado a mano.
+  if (filters.status && userRole !== 'recepcion') {
     const statuses = filters.status.split(',').map(s => s.trim()).filter(Boolean);
     if (statuses.length === 1) {
       conditions.push(`r.status = $${idx++}`);
@@ -101,6 +123,10 @@ async function findAll(filters, userId, userRole, userDeptId, isBoss, isDeptBoss
     values.push(`%${filters.search}%`);
     idx++;
   }
+  if (filters.unassigned === 'true' || filters.unassigned === '1') {
+    // Solicitudes derivadas pero aún no asignadas a un empleado
+    conditions.push(`r.assigned_to IS NULL`);
+  }
 
   const whereClause = conditions.length > 0 ? ' WHERE ' + conditions.join(' AND ') : '';
 
@@ -114,6 +140,7 @@ async function findAll(filters, userId, userRole, userDeptId, isBoss, isDeptBoss
 
   let querySql = `SELECT r.*, 
              creator.full_name as created_by_name,
+             creator.cedula as created_by_cedula,
              assignee.full_name as assigned_to_name,
              m.name as module_name,
              m.is_systems,
@@ -205,9 +232,10 @@ async function findAll(filters, userId, userRole, userDeptId, isBoss, isDeptBoss
   };
 }
 
-async function findById(requestId, userRole, userDeptId, isBoss, userId, isDeptBoss = false) {
+async function findById(requestId, userRole, userDeptId, isBoss, userId, isDeptBoss = false, userAreaId = null) {
   let sql = `SELECT r.*,
              creator.full_name as created_by_name,
+             creator.cedula as created_by_cedula,
              assignee.full_name as assigned_to_name,
              m.name as module_name,
              m.is_systems,
@@ -234,23 +262,42 @@ async function findById(requestId, userRole, userDeptId, isBoss, userId, isDeptB
     case 'admin':
     case 'director':
     case 'sub_director':
-    case 'recepcion':
       // Ven todo — sin filtros adicionales
       break;
 
-    case 'jefe_area':
-      if (userDeptId) {
-        sql += ` AND (r.area_id IN (SELECT area_id FROM areas WHERE department_id = $${idx}) OR r.created_by = $${idx + 1})`;
-        values.push(userDeptId, userId);
+    case 'recepcion':
+      // SIN restricción acá a propósito: la consulta puntual por id es la
+      // habilidad de "¿en qué estado está esta solicitud?" para responder en
+      // mostrador (y para que el refetch posterior a su propio rechazo/derivación
+      // no devuelva 404). Lo restringido es el LISTADO, no la consulta de una.
+      break;
+
+    case 'jefe_area': {
+      // Ve las solicitudes de SU área, las que él creó sin derivar y las asignadas a él
+      const actorAreaId = await getActorAreaId(userId, userRole, userAreaId);
+      if (actorAreaId) {
+        sql += ` AND (r.area_id = $${idx} OR (r.created_by = $${idx + 1} AND r.area_id IS NULL) OR r.assigned_to = $${idx + 1})`;
+        values.push(actorAreaId, userId);
         idx += 2;
+      } else {
+        sql += ` AND ((r.created_by = $${idx} AND r.area_id IS NULL) OR r.assigned_to = $${idx})`;
+        values.push(userId);
+        idx += 1;
       }
       break;
+    }
 
     case 'developer':
     case 'tecnico':
       sql += ` AND (r.assigned_to = $${idx} OR r.created_by = $${idx})`;
       values.push(userId);
       idx++;
+      break;
+
+    case 'jefe_st':
+      // Jefe de servicio técnico: ve solicitudes tipo ST (type_id = 8),
+      // igual que en findAll. Sin esto cae al default y devuelve 404.
+      sql += ` AND r.request_type_id = 8`;
       break;
 
     case 'requester':
@@ -286,7 +333,22 @@ async function create(data, userId, userDeptId) {
   return result.rows[0];
 }
 
-async function updateStatus(requestId, newStatus, rejectionReason, userId, userRole, userDeptId, isBoss, isDeptBoss = false) {
+async function updateStatus(requestId, newStatus, rejectionReason, userId, userRole, userDeptId, isBoss, isDeptBoss = false, assetConsecutive = null, observation = null) {
+  // Defense in depth: además del gate de visibilidad (findById), validamos aquí
+  // qué roles pueden cambiar estado y a qué estados.
+  if (userRole === 'requester') {
+    throw Object.assign(new Error('No tienes permiso para cambiar el estado de solicitudes'), { status: 403 });
+  }
+
+  // recepcion: solo puede rechazar (PENDIENTE → RECHAZADA) desde el mostrador.
+  // La derivación a áreas se hace vía assign, no vía updateStatus.
+  if (userRole === 'recepcion' && newStatus !== 'RECHAZADA') {
+    throw Object.assign(
+      new Error('Recepción solo puede rechazar solicitudes. Para derivar, usá la asignación a área.'),
+      { status: 403 }
+    );
+  }
+
   // Verificar que la solicitud existe y es accesible
   const request = await findById(requestId, userRole, userDeptId, isBoss, userId, isDeptBoss);
   if (!request) {
@@ -301,6 +363,37 @@ async function updateStatus(requestId, newStatus, rejectionReason, userId, userR
       new Error('El motivo de rechazo es obligatorio'),
       { status: 400 }
     );
+  }
+
+  // Si la solicitud es de soporte técnico y va a pasar de PENDIENTE a otro estado, exigir número de bien
+  const isSupport =
+    Number(request.request_type_id) === 8 ||
+    Number(request.area_id) === 1 ||
+    request.request_type_code === 'ST' ||
+    (request.request_type_name && request.request_type_name.toUpperCase().includes('SERVICIO TÉCNICO'));
+
+  const cleanAsset = assetConsecutive ? String(assetConsecutive).trim().toUpperCase() : null;
+
+  // Al completar una solicitud de soporte técnico, exigir número de bien
+  if (isSupport && newStatus === 'COMPLETADA') {
+    if (!cleanAsset && !request.asset_consecutive) {
+      throw Object.assign(
+        new Error('El número de bien es obligatorio para completar solicitudes de soporte técnico'),
+        { status: 400 }
+      );
+    }
+  }
+
+  // COMPLETADA requiere observación obligatoria
+  const cleanObs = observation ? String(observation).trim() : null;
+  if (newStatus === 'COMPLETADA') {
+    const existingObs = (request.close_observations && request.close_observations.trim()) || (request.resolution_notes && request.resolution_notes.trim());
+    if (!cleanObs && !existingObs) {
+      throw Object.assign(
+        new Error('La observación es obligatoria al completar la tarea o solicitud'),
+        { status: 400 }
+      );
+    }
   }
 
   // COMPLETADA marca completed_at y service_close_time
@@ -320,10 +413,13 @@ async function updateStatus(requestId, newStatus, rejectionReason, userId, userR
     const result = await client.query(
       `UPDATE requests SET status = $1, rejection_reason = $2, completed_at = $3,
               service_close_time = COALESCE($6, service_close_time),
+              close_observations = COALESCE($7, close_observations),
+              resolution_notes = COALESCE($7, resolution_notes),
+              asset_consecutive = COALESCE($8, asset_consecutive),
               version_number = version_number + 1
        WHERE request_id = $4 AND version_number = $5
        RETURNING *`,
-      [newStatus, rejectionReason || null, completedAt, requestId, request.version_number, closeTime]
+      [newStatus, rejectionReason || null, completedAt, requestId, request.version_number, closeTime, cleanObs, cleanAsset]
     );
 
     if (result.rows.length === 0) {
@@ -342,6 +438,11 @@ async function updateStatus(requestId, newStatus, rejectionReason, userId, userR
 }
 
 async function updatePriority(requestId, priority, userRole, userDeptId, isBoss, userId, isDeptBoss = false) {
+  // Solo roles de flujo/gestión pueden repriorizar. requester no.
+  if (userRole === 'requester') {
+    throw Object.assign(new Error('No tienes permiso para cambiar la prioridad'), { status: 403 });
+  }
+
   // Verificar que la solicitud existe y es accesible
   const request = await findById(requestId, userRole, userDeptId, isBoss, userId, isDeptBoss);
   if (!request) {
@@ -368,10 +469,89 @@ async function updatePriority(requestId, priority, userRole, userDeptId, isBoss,
   return result.rows[0];
 }
 
-async function assign(requestId, assigneeId, assignedDepartmentId, userRole, userDeptId, isBoss, userId, isDeptBoss = false, areaId = null) {
-  const request = await findById(requestId, userRole, userDeptId, isBoss, userId, isDeptBoss);
+async function assign(requestId, assigneeId, assignedDepartmentId, userRole, userDeptId, isBoss, userId, isDeptBoss = false, areaId = null, userAreaId = null, assetConsecutive = null) {
+  // Defensa en profundidad: además del gate de rol en la ruta, validamos aquí
+  // qué puede hacer cada rol sobre la solicitud.
+  const actorAreaId = userRole === 'jefe_area'
+    ? await getActorAreaId(userId, userRole, userAreaId)
+    : null;
+  if (userRole === 'jefe_area' && !actorAreaId) {
+    throw Object.assign(new Error('No tienes un área asignada para asignar solicitudes'), { status: 403 });
+  }
+
+  const request = await findById(requestId, userRole, userDeptId, isBoss, userId, isDeptBoss, actorAreaId || userAreaId);
   if (!request) {
+    // Para jefe_area distinguimos "existe pero pertenece a otra área" (403)
+    // de "no existe" (404)
+    if (actorAreaId) {
+      const rawResult = await pool.query('SELECT area_id FROM requests WHERE request_id = $1', [requestId]);
+      if (rawResult.rows.length > 0 && rawResult.rows[0].area_id) {
+        throw Object.assign(new Error('La solicitud pertenece a otra área'), { status: 403 });
+      }
+    }
     throw Object.assign(new Error('Solicitud no encontrada'), { status: 404 });
+  }
+
+  if (userRole === 'recepcion') {
+    // Recepción solo filtra: deriva la solicitud a un área, no la asigna a un empleado
+    if (assigneeId) {
+      throw Object.assign(
+        new Error('El rol de recepción solo puede derivar la solicitud a un área; no puede asignarla a un empleado'),
+        { status: 400 }
+      );
+    }
+    if (!areaId) {
+      throw Object.assign(
+        new Error('Debe indicar el área a la que se deriva la solicitud'),
+        { status: 400 }
+      );
+    }
+    if (request.status !== 'PENDIENTE') {
+      throw Object.assign(
+        new Error('La solicitud solo puede derivarse a un área si está en estado PENDIENTE'),
+        { status: 400 }
+      );
+    }
+  } else if (userRole === 'jefe_area') {
+    // El jefe de área solo asigna empleados de SU área
+    if (areaId && Number(areaId) !== Number(actorAreaId)) {
+      throw Object.assign(
+        new Error('No puedes derivar la solicitud a otra área que no sea la tuya'),
+        { status: 400 }
+      );
+    }
+    if (request.area_id && Number(request.area_id) !== Number(actorAreaId)) {
+      throw Object.assign(
+        new Error('La solicitud pertenece a otra área'),
+        { status: 403 }
+      );
+    }
+    if (!assigneeId) {
+      throw Object.assign(
+        new Error('Debe indicar el empleado que tomará la solicitud'),
+        { status: 400 }
+      );
+    }
+    const employeeResult = await pool.query(
+      `SELECT user_id, area_id, is_active FROM users WHERE user_id = $1`,
+      [assigneeId]
+    );
+    if (employeeResult.rows.length === 0) {
+      throw Object.assign(new Error('Empleado no encontrado'), { status: 404 });
+    }
+    const employee = employeeResult.rows[0];
+    if (!employee.is_active) {
+      throw Object.assign(new Error('El empleado seleccionado no está activo'), { status: 400 });
+    }
+    if (!employee.area_id || Number(employee.area_id) !== Number(actorAreaId)) {
+      throw Object.assign(new Error('El empleado seleccionado no pertenece a tu área'), { status: 400 });
+    }
+    // La solicitud queda (o se mantiene) en el área del jefe; si no viene el
+    // departamento en el payload, conservamos el que ya tenía
+    areaId = actorAreaId;
+    if (!assignedDepartmentId && request.assigned_department_id) {
+      assignedDepartmentId = request.assigned_department_id;
+    }
   }
 
   // Verificar que el asignado existe
@@ -396,6 +576,15 @@ async function assign(requestId, assigneeId, assignedDepartmentId, userRole, use
     }
   }
 
+  const isSupport =
+    Number(request.request_type_id) === 8 ||
+    Number(request.area_id) === 1 ||
+    Number(areaId) === 1 ||
+    request.request_type_code === 'ST' ||
+    (request.request_type_name && request.request_type_name.toUpperCase().includes('SERVICIO TÉCNICO'));
+
+  const cleanAsset = assetConsecutive ? String(assetConsecutive).trim().toUpperCase() : null;
+
   // Update
   const client = await pool.connect();
   let result;
@@ -410,10 +599,11 @@ async function assign(requestId, assigneeId, assignedDepartmentId, userRole, use
         area_id = $3, 
         status = CASE WHEN status = 'PENDIENTE' THEN 'ASIGNADA' ELSE status END,
         service_start_time = CASE WHEN status = 'PENDIENTE' THEN now() ELSE service_start_time END,
+        asset_consecutive = COALESCE($6, asset_consecutive),
         version_number = version_number + 1 
        WHERE request_id = $4 AND version_number = $5 
        RETURNING *`,
-      [assigneeId || null, assignedDepartmentId || null, areaId || null, requestId, request.version_number]
+      [assigneeId || null, assignedDepartmentId || null, areaId || null, requestId, request.version_number, cleanAsset]
     );
 
     if (result.rows.length === 0) {
@@ -453,13 +643,16 @@ async function getHistory(requestId) {
 }
 
 async function remove(requestId, userRole, userDeptId, isBoss, userId, isDeptBoss = false) {
+  // Solo roles de gestión pueden eliminar solicitudes permanentemente.
+  // recepcion/jefe_area/tecnico/etc. gestionan el flujo pero no borran historia.
+  const DELETE_ROLES = ['super_admin', 'admin', 'director', 'sub_director'];
+  if (!DELETE_ROLES.includes(userRole)) {
+    throw Object.assign(new Error('No tienes permiso para eliminar solicitudes'), { status: 403 });
+  }
+
   const request = await findById(requestId, userRole, userDeptId, isBoss, userId, isDeptBoss);
   if (!request) {
     throw Object.assign(new Error('Solicitud no encontrada'), { status: 404 });
-  }
-
-  if (userRole === 'requester') {
-    throw Object.assign(new Error('No tienes permiso para eliminar solicitudes'), { status: 403 });
   }
 
   const result = await pool.query('DELETE FROM requests WHERE request_id = $1 RETURNING *', [requestId]);

@@ -27,6 +27,7 @@ import {
   getPublicDepartments,
   createPublicRequest,
   getPersona,
+  searchRequesters,
 } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import PublicHeader from '../components/PublicHeader';
@@ -130,6 +131,7 @@ export default function RequestForm() {
   const { user } = useAuth();
   const isEditing = Boolean(id);
   const isPublic = !user;
+  const canSearchByName = Boolean(user && user.role !== 'requester');
 
   const [modules, setModules] = useState([]);
   const [types, setTypes] = useState([]);
@@ -174,6 +176,15 @@ export default function RequestForm() {
   });
   const [personaFound, setPersonaFound] = useState(false);
   const [personaLoading, setPersonaLoading] = useState(false);
+
+  // Autocompletado por nombre o cédula (solo para administradores / personal interno)
+  const [requesterResults, setRequesterResults] = useState([]);
+  const [requesterSearchLoading, setRequesterSearchLoading] = useState(false);
+  const [showRequesterDropdown, setShowRequesterDropdown] = useState(false);
+  const [activeSuggestionIdx, setActiveSuggestionIdx] = useState(-1);
+  const requesterSearchSeqRef = useRef(0);
+  const justSelectedRef = useRef(false);
+  const cedulaContainerRef = useRef(null);
 
   // Notification state for upload feedback
   const [uploadNotice, setUploadNotice] = useState(null);
@@ -273,6 +284,49 @@ export default function RequestForm() {
     };
   }, []);
 
+  // Búsqueda con debounce por nombre o cédula para administradores
+  useEffect(() => {
+    if (!canSearchByName || !showRequesterDropdown) return;
+    const term = form.cedula.trim();
+    if (term.length < 2) {
+      setRequesterResults([]);
+      setRequesterSearchLoading(false);
+      return;
+    }
+
+    const seq = ++requesterSearchSeqRef.current;
+    setRequesterSearchLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const list = await searchRequesters(term);
+        if (seq !== requesterSearchSeqRef.current) return;
+        setRequesterResults(Array.isArray(list) ? list : []);
+        setActiveSuggestionIdx(-1);
+      } catch {
+        if (seq !== requesterSearchSeqRef.current) return;
+        setRequesterResults([]);
+      } finally {
+        if (seq === requesterSearchSeqRef.current) {
+          setRequesterSearchLoading(false);
+        }
+      }
+    }, 250);
+
+    return () => clearTimeout(timer);
+  }, [canSearchByName, showRequesterDropdown, form.cedula]);
+
+  // Cerrar dropdown al hacer clic fuera
+  useEffect(() => {
+    if (!showRequesterDropdown) return;
+    const handleClickOutside = (e) => {
+      if (cedulaContainerRef.current && !cedulaContainerRef.current.contains(e.target)) {
+        setShowRequesterDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showRequesterDropdown]);
+
   // Validation functions with friendly non-technical Spanish messages
   const validateEmail = (email) => {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
@@ -349,9 +403,62 @@ export default function RequestForm() {
     setForm((prev) => ({ ...prev, [name]: val }));
   }
 
+  function handleCedulaInputChange(e) {
+    handleChange(e);
+    if (personaFound) setPersonaFound(false);
+    if (canSearchByName) {
+      setShowRequesterDropdown(true);
+      setActiveSuggestionIdx(-1);
+    }
+  }
+
+  function handleSelectRequester(item) {
+    justSelectedRef.current = true;
+    setTimeout(() => {
+      justSelectedRef.current = false;
+    }, 200);
+
+    setForm((prev) => ({
+      ...prev,
+      cedula: (item.cedula || '').toLocaleUpperCase(),
+      nombre: (item.nombre || '').toLocaleUpperCase(),
+      apellido: (item.apellido || '').toLocaleUpperCase(),
+      applicantEmail: (item.email || prev.applicantEmail || '').toLocaleLowerCase(),
+      departmentId: item.department_id ? String(item.department_id) : prev.departmentId,
+      telefono: item.telefono || prev.telefono,
+      extension: item.extension || prev.extension,
+    }));
+    setPersonaFound(Boolean(item.cedula));
+    setShowRequesterDropdown(false);
+    setRequesterResults([]);
+    setActiveSuggestionIdx(-1);
+  }
+
+  function handleCedulaKeyDown(e) {
+    if (!canSearchByName || !showRequesterDropdown || requesterResults.length === 0) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveSuggestionIdx((prev) => (prev + 1) % requesterResults.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveSuggestionIdx((prev) => (prev <= 0 ? requesterResults.length - 1 : prev - 1));
+    } else if (e.key === 'Enter' && activeSuggestionIdx >= 0) {
+      e.preventDefault();
+      handleSelectRequester(requesterResults[activeSuggestionIdx]);
+    } else if (e.key === 'Escape') {
+      setShowRequesterDropdown(false);
+    }
+  }
+
   async function handleCedulaBlur(e) {
+    if (justSelectedRef.current) return;
     const cedula = e.target.value.trim().toUpperCase();
     if (!cedula) return;
+    // Si el administrador escribió un nombre (sin dígitos) y salió del campo sin seleccionar,
+    // no sobreescribir los campos con una búsqueda exacta de cédula
+    if (canSearchByName && !/\d/.test(cedula)) return;
+
     setPersonaLoading(true);
     try {
       const persona = await getPersona(cedula);
@@ -362,6 +469,8 @@ export default function RequestForm() {
           nombre: persona.nombre || '',
           apellido: persona.apellido || '',
           applicantEmail: persona.email || prev.applicantEmail,
+          departmentId: persona.department_id ? String(persona.department_id) : prev.departmentId,
+          telefono: persona.telefono || prev.telefono,
         }));
         setPersonaFound(true);
       } else {
@@ -981,43 +1090,97 @@ export default function RequestForm() {
                   )}
 
                   <div className="form-row">
-                    <div className="form-group">
-                      <label htmlFor="cedula">Cédula de Identidad *</label>
-                      <div className="cedula-row">
-                        <input
-                          id="cedula"
-                          type="text"
-                          name="cedula"
-                          value={form.cedula}
-                          onChange={handleChange}
-                          onBlur={(e) => {
-                            handleBlur(e);
-                            handleCedulaBlur(e);
-                          }}
-                          placeholder="Ej: V-12345678"
-                          required
-                          aria-required="true"
-                          aria-describedby="cedula-status"
-                          className={`cedula-input ${(touched.cedula || attemptedNext[1]) && step1Errors.cedula ? 'input-error' : ''}`}
-                        />
-                        <div id="cedula-status" role="status" aria-live="polite">
-                          {personaLoading && (
-                            <span className="persona-status-loading">
-                              <span className="spinner-icon"><Loader2 size={13} className="spin-icon" /></span> Buscando...
-                            </span>
-                          )}
-                          {!personaLoading && personaFound && (
-                            <span className="persona-badge persona-badge-found" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                              <Check size={12} strokeWidth={2.5} /> Verificada
-                            </span>
-                          )}
-                          {!personaLoading && !personaFound && form.cedula.trim() !== '' && (
-                            <span className="persona-badge persona-badge-new">
-                              Nueva Persona
-                            </span>
-                          )}
+                    <div className="form-group" ref={cedulaContainerRef}>
+                      <label htmlFor="cedula">
+                        {canSearchByName ? 'Cédula de Identidad (o buscar por nombre) *' : 'Cédula de Identidad *'}
+                      </label>
+                      <div className="requester-autocomplete-wrap">
+                        <div className="cedula-row">
+                          <input
+                            id="cedula"
+                            type="text"
+                            name="cedula"
+                            value={form.cedula}
+                            onChange={handleCedulaInputChange}
+                            onKeyDown={handleCedulaKeyDown}
+                            onFocus={() => {
+                              if (canSearchByName && form.cedula.trim().length >= 2) {
+                                setShowRequesterDropdown(true);
+                              }
+                            }}
+                            onBlur={(e) => {
+                              handleBlur(e);
+                              handleCedulaBlur(e);
+                            }}
+                            placeholder={canSearchByName ? 'Ej: V-12345678 o escribí un nombre...' : 'Ej: V-12345678'}
+                            autoComplete="off"
+                            required
+                            aria-required="true"
+                            aria-describedby="cedula-status"
+                            aria-expanded={canSearchByName ? showRequesterDropdown : undefined}
+                            aria-autocomplete={canSearchByName ? 'list' : undefined}
+                            className={`cedula-input ${(touched.cedula || attemptedNext[1]) && step1Errors.cedula ? 'input-error' : ''}`}
+                          />
+                          <div id="cedula-status" role="status" aria-live="polite">
+                            {(personaLoading || requesterSearchLoading) && (
+                              <span className="persona-status-loading">
+                                <span className="spinner-icon"><Loader2 size={13} className="spin-icon" /></span> Buscando...
+                              </span>
+                            )}
+                            {!personaLoading && !requesterSearchLoading && personaFound && (
+                              <span className="persona-badge persona-badge-found" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                                <Check size={12} strokeWidth={2.5} /> Verificada
+                              </span>
+                            )}
+                            {!personaLoading && !requesterSearchLoading && !personaFound && form.cedula.trim() !== '' && (!canSearchByName || /\d/.test(form.cedula)) && (
+                              <span className="persona-badge persona-badge-new">
+                                Nueva Persona
+                              </span>
+                            )}
+                          </div>
                         </div>
+
+                        {canSearchByName && showRequesterDropdown && form.cedula.trim().length >= 2 && (
+                          <div className="requester-dropdown" role="listbox" aria-label="Resultados de búsqueda de solicitantes">
+                            {requesterSearchLoading && requesterResults.length === 0 ? (
+                              <div className="requester-dropdown-empty">Buscando usuarios...</div>
+                            ) : requesterResults.length === 0 ? (
+                              <div className="requester-dropdown-empty">No se encontraron coincidencias</div>
+                            ) : (
+                              requesterResults.map((item, idx) => (
+                                <button
+                                  key={`${item.cedula || 'noced'}-${item.email || idx}`}
+                                  type="button"
+                                  role="option"
+                                  aria-selected={idx === activeSuggestionIdx}
+                                  className={`requester-dropdown-item ${idx === activeSuggestionIdx ? 'is-active' : ''}`}
+                                  onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    handleSelectRequester(item);
+                                  }}
+                                >
+                                  <div className="requester-item-top">
+                                    <span className="requester-item-name">
+                                      {item.full_name || `${item.nombre} ${item.apellido}`.trim()}
+                                    </span>
+                                    <span className="requester-item-cedula">
+                                      {item.cedula || 'Sin cédula'}
+                                    </span>
+                                  </div>
+                                  <div className="requester-item-meta">
+                                    {item.email && <span>{item.email}</span>}
+                                    {item.email && item.department_name && <span>·</span>}
+                                    {item.department_name && <span>{item.department_name}</span>}
+                                  </div>
+                                </button>
+                              ))
+                            )}
+                          </div>
+                        )}
                       </div>
+                      {canSearchByName && (
+                        <span className="field-help">Podés escribir la cédula o el nombre/apellido del solicitante para autocompletar sus datos.</span>
+                      )}
                       {(touched.cedula || attemptedNext[1]) && step1Errors.cedula && (
                         <span className="field-error-text"><AlertTriangle size={13} /> {step1Errors.cedula}</span>
                       )}
@@ -1037,7 +1200,7 @@ export default function RequestForm() {
                         placeholder="Nombre completo"
                         required
                         aria-required="true"
-                        readOnly={personaFound}
+                        readOnly={isPublic && personaFound}
                         className={`${personaFound ? 'form-input-found' : ''} ${(touched.nombre || attemptedNext[1]) && step1Errors.nombre ? 'input-error' : ''}`}
                       />
                       {(touched.nombre || attemptedNext[1]) && step1Errors.nombre && (
@@ -1056,7 +1219,7 @@ export default function RequestForm() {
                         placeholder="Apellido completo"
                         required
                         aria-required="true"
-                        readOnly={personaFound}
+                        readOnly={isPublic && personaFound}
                         className={`${personaFound ? 'form-input-found' : ''} ${(touched.apellido || attemptedNext[1]) && step1Errors.apellido ? 'input-error' : ''}`}
                       />
                       {(touched.apellido || attemptedNext[1]) && step1Errors.apellido && (

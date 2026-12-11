@@ -55,7 +55,7 @@ export default function ServiceTicketRate() {
             </div>
 
             <div style={{ display: 'grid', gap: '0.75rem', marginBottom: '1.5rem', fontSize: '0.875rem' }}>
-              <div><strong>Solicitante:</strong> {ticket.requester_name}</div>
+              <div><strong>Solicitante:</strong> {ticket.requester_name}{ticket.requester_cedula ? ` (C.I. ${ticket.requester_cedula})` : ''}</div>
               <div><strong>Descripción:</strong> {ticket.description}</div>
               {ticket.technician_name && <div><strong>Técnico:</strong> {ticket.technician_name}</div>}
               {ticket.close_observations && <div><strong>Solución:</strong> {ticket.close_close_observations}</div>}

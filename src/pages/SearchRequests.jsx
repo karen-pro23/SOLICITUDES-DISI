@@ -188,7 +188,13 @@ export default function SearchRequests() {
                 <p style={{ fontSize: '0.875rem', color: '#475569', margin: '0.5rem 0', lineHeight: 1.6 }}>
                   {r.process_description?.substring(0, 150)}{r.process_description?.length > 150 ? '...' : ''}
                 </p>
-                <div style={{ display: 'flex', gap: '1rem', fontSize: '0.8rem', color: '#94a3b8' }}>
+                <div style={{ display: 'flex', gap: '1rem', fontSize: '0.8rem', color: '#94a3b8', flexWrap: 'wrap' }}>
+                  {r.created_by_name && (
+                    <span>
+                      <strong style={{ fontWeight: 600 }}>Solicitante:</strong> {r.created_by_name}
+                      {r.created_by_cedula ? ` (C.I. ${r.created_by_cedula})` : ''}
+                    </span>
+                  )}
                   <span>
                     <strong style={{ fontWeight: 600 }}>Prioridad:</strong>{' '}
                     <span style={{ color: PRIORITY_COLORS[r.priority]?.color, fontWeight: 600 }}>
@@ -243,6 +249,18 @@ export default function SearchRequests() {
                 <div style={{ fontSize: '0.6875rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Departamento</div>
                 <div style={{ fontWeight: 600, color: '#334155', marginTop: '0.2rem' }}>{selectedRequest.request.department_name}</div>
               </div>
+              {selectedRequest.request.created_by_name && (
+                <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                  <div style={{ fontSize: '0.6875rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Solicitante</div>
+                  <div style={{ fontWeight: 600, color: '#334155', marginTop: '0.2rem' }}>{selectedRequest.request.created_by_name}</div>
+                </div>
+              )}
+              {selectedRequest.request.created_by_cedula && (
+                <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                  <div style={{ fontSize: '0.6875rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Cédula</div>
+                  <div style={{ fontWeight: 600, color: '#334155', marginTop: '0.2rem', fontFamily: 'monospace' }}>{selectedRequest.request.created_by_cedula}</div>
+                </div>
+              )}
             </div>
 
             <div style={{ marginBottom: '1.25rem' }}>

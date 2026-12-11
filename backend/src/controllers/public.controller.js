@@ -311,7 +311,8 @@ async function searchRequests(req, res, next) {
               m.name AS module_name,
               rt.name AS request_type_name,
               d.name AS department_name,
-              COALESCE(u.full_name, p.nombre || ' ' || p.apellido) AS created_by_name
+              COALESCE(u.full_name, p.nombre || ' ' || p.apellido) AS created_by_name,
+              COALESCE(u.cedula, p.cedula) AS created_by_cedula
        FROM requests r
        LEFT JOIN modules m ON m.module_id = r.module_id
        LEFT JOIN request_types rt ON rt.request_type_id = r.request_type_id
@@ -347,7 +348,8 @@ async function getRequestPublic(req, res, next) {
               m.name AS module_name,
               rt.name AS request_type_name,
               d.name AS department_name,
-              COALESCE(u.full_name, p.nombre || ' ' || p.apellido) AS created_by_name
+              COALESCE(u.full_name, p.nombre || ' ' || p.apellido) AS created_by_name,
+              COALESCE(u.cedula, p.cedula) AS created_by_cedula
        FROM requests r
        LEFT JOIN modules m ON m.module_id = r.module_id
        LEFT JOIN request_types rt ON rt.request_type_id = r.request_type_id

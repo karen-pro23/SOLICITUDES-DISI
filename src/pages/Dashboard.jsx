@@ -16,13 +16,19 @@ import StatusBadge from '../components/StatusBadge';
 import SelectOptionModal from '../components/SelectOptionModal';
 import ConfirmModal from '../components/ConfirmModal';
 import AssignModal from '../components/AssignModal';
+import RequestDetailModal from '../components/RequestDetailModal';
 import PaginationControl from '../components/PaginationControl';
 import {
   STATUS_OPTIONS,
   STATUS_TRANSITIONS,
   PRIORITY_OPTIONS,
+  isSupportRequest,
 } from '../constants/requestOptions';
 import './Dashboard.css';
+
+// Roles que ven todas las solicitudes (mismos que el backend en getAll):
+// para ellos las métricas globales del KPI tienen sentido.
+const FULL_VISIBILITY_ROLES = ['super_admin', 'admin', 'director', 'sub_director', 'recepcion'];
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -31,7 +37,15 @@ export default function Dashboard() {
   const [limit, setLimit] = useState(10);
   const [pagination, setPagination] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [filters, setFilters] = useState({ status: '', search: '', priority: '' });
+  const [filters, setFilters] = useState(() => ({
+    // Filtros por defecto según rol (el usuario puede cambiarlos luego):
+    // recepción atiende la cola de PENDIENTES; el jefe de área ve lo derivado
+    // a su área que aún no tiene empleado asignado.
+    status: user?.role === 'recepcion' ? 'PENDIENTE' : '',
+    search: '',
+    priority: '',
+    unassigned: user?.role === 'jefe_area',
+  }));
   const [sortConfig, setSortConfig] = useState({ key: null, dir: null });
   const seqRef = useRef(0);
   const [metrics, setMetrics] = useState(null);
@@ -43,6 +57,7 @@ export default function Dashboard() {
   const [activeAssignReq, setActiveAssignReq] = useState(null); // solicitud a asignar
   const [pendingStatus, setPendingStatus] = useState(null); // estado elegido pendiente de confirmar (nota)
   const [modalSubmitting, setModalSubmitting] = useState(false);
+  const [selectedDetailId, setSelectedDetailId] = useState(null); // solicitud abierta en modal de detalle
 
   // Delete confirmation modal
   const [confirmDeleteReq, setConfirmDeleteReq] = useState(null);
@@ -61,6 +76,7 @@ export default function Dashboard() {
       if (filters.status) params.status = filters.status;
       if (filters.search) params.search = filters.search;
       if (filters.priority) params.priority = filters.priority;
+      if (filters.unassigned) params.unassigned = 'true';
       if (sortConfig.key) {
         params.sort = sortConfig.key;
         params.order = sortConfig.dir;
@@ -68,7 +84,11 @@ export default function Dashboard() {
 
       const [data, metricsData] = await Promise.all([
         getRequests(params),
-        getMetrics().catch(() => null),
+        // Las métricas son globales: solo las piden los roles con visibilidad
+        // total (para el resto serían confusas y el endpoint devuelve 403)
+        FULL_VISIBILITY_ROLES.includes(user?.role)
+          ? getMetrics().catch(() => null)
+          : Promise.resolve(null),
       ]);
 
       if (seq !== seqRef.current) return;
@@ -130,19 +150,20 @@ export default function Dashboard() {
   };
 
   // Acciones Rápidas
-  async function submitStatus(req, value, note) {
+  async function submitStatus(req, value, note, assetConsecutive) {
     if (!req) return;
     setModalSubmitting(true);
     try {
-      if (value === 'RECHAZADA') {
-        await updateRequestStatus(req.request_id, 'RECHAZADA', note);
-      } else {
-        await updateRequestStatus(req.request_id, value);
-        if (value === 'COMPLETADA' && note && note.trim()) {
-          await addComment(req.request_id, note, false);
-        }
-      }
+      const isReject = value === 'RECHAZADA';
+      const isResolve = value === 'COMPLETADA';
+      const rejectionReason = isReject ? note : null;
+      const observation = isResolve ? note : null;
+      const asset = assetConsecutive || req.asset_consecutive || undefined;
+
+      await updateRequestStatus(req.request_id, value, rejectionReason, asset, observation);
       setActiveStatusReq(null);
+      setPendingStatus(null);
+      toast.success(`Estado actualizado a ${value}`);
       fetchRequests();
     } catch (err) {
       toast.error(err.response?.data?.error || 'Error al actualizar la solicitud');
@@ -183,21 +204,26 @@ export default function Dashboard() {
     }
   }
 
-  // Flujo "seleccionar y luego notar":
-  // - Si viene una nota (flujo CONFIRMAR del modal), se envía directo.
-  // - Si no viene nota y el estado no requiere nota, se envía directo.
-  // - Si el estado requiere nota (RECHAZADA/COMPLETADA), solo se registra
-  //   pendingStatus para que el modal muestre el área de texto.
-  function handleStatusSelect(value, note) {
+  // Flujo "seleccionar y luego notar / requerir bien":
+  // - Si viene una confirmación (note o asset definidos), se envía directo.
+  // - Si el estado requiere nota (RECHAZADA / COMPLETADA) o bien (soporte saliendo de pendiente),
+  //   solo se registra pendingStatus para que el modal muestre los campos.
+  function handleStatusSelect(value, note, assetConsecutive) {
     const req = activeStatusReq;
     if (!req) return;
     setPendingStatus(value);
-    if (note !== null && note !== undefined) {
-      submitStatus(req, value, note);
+
+    if (note !== null && note !== undefined || assetConsecutive !== null && assetConsecutive !== undefined) {
+      submitStatus(req, value, note, assetConsecutive);
       return;
     }
-    if (value !== 'RECHAZADA' && value !== 'COMPLETADA') {
-      submitStatus(req, value, null);
+
+    const isSupport = isSupportRequest(req);
+    const needsAsset = isSupport && value === 'COMPLETADA';
+    const needsNote = value === 'RECHAZADA' || value === 'COMPLETADA';
+
+    if (!needsNote && !needsAsset) {
+      submitStatus(req, value, null, null);
     }
   }
 
@@ -205,16 +231,29 @@ export default function Dashboard() {
   const statusNoteConfig = (() => {
     if (pendingStatus === 'RECHAZADA') {
       return {
-        label: 'MOTIVO DEL RECHAZO',
+        label: 'MOTIVO DEL RECHAZO *',
         placeholder: 'Indicá el motivo (obligatorio)...',
         required: true,
       };
     }
     if (pendingStatus === 'COMPLETADA') {
       return {
-        label: 'NOTA DE SOLUCIÓN (OPCIONAL)',
-        placeholder: 'Solución aplicada...',
-        required: false,
+        label: 'OBSERVACIÓN DE ATENCIÓN / SOLUCIÓN *',
+        placeholder: 'Detallá los trabajos o solución aplicada (obligatorio)...',
+        required: true,
+      };
+    }
+    return null;
+  })();
+
+  const statusAssetConfig = (() => {
+    if (!activeStatusReq) return null;
+    const isSupport = isSupportRequest(activeStatusReq);
+    if (isSupport && pendingStatus === 'COMPLETADA') {
+      return {
+        label: 'NÚMERO / CÓDIGO DEL BIEN *',
+        placeholder: 'Ej: BN-001234, CPU-002...',
+        required: true,
       };
     }
     return null;
@@ -297,6 +336,14 @@ export default function Dashboard() {
       {/* Pestañas y Filtros */}
       <div className="dev-toolbar">
         <div className="status-tabs">
+          {user?.role === 'recepcion' ? (
+            <>
+              <span className="tab-btn active" aria-current="page">
+                Pendientes — cola de filtrar
+              </span>
+            </>
+          ) : (
+            <>
           <button
             className={`tab-btn ${filters.status === '' ? 'active' : ''}`}
             onClick={() => handleStatusTab('')}
@@ -339,12 +386,14 @@ export default function Dashboard() {
           >
             Rechazadas
           </button>
+            </>
+          )}
         </div>
 
         <form onSubmit={handleSearch} className="search-form" style={{ maxWidth: '320px' }}>
           <input
             type="text"
-            placeholder="Buscar ticket o descripción..."
+            placeholder="Buscar ticket, cédula, nombre..."
             value={filters.search}
             onChange={(e) => setFilters((prev) => ({ ...prev, search: e.target.value.toLocaleUpperCase() }))}
           />
@@ -364,6 +413,26 @@ export default function Dashboard() {
             ))}
           </select>
         </div>
+
+        {/* Jefe de área: por defecto "sin asignar"; puede desactivarlo */}
+        {user?.role === 'jefe_area' && (
+          <label
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
+              fontSize: '0.8125rem', color: '#475569', cursor: 'pointer', whiteSpace: 'nowrap',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={filters.unassigned}
+              onChange={(e) => {
+                setPage(1);
+                setFilters((prev) => ({ ...prev, unassigned: e.target.checked }));
+              }}
+            />
+            Solo sin asignar
+          </label>
+        )}
       </div>
 
       {/* Vista de Solicitudes */}
@@ -385,9 +454,9 @@ export default function Dashboard() {
                   {renderSortableHeader("Código / Ticket", "ticket_code")}
                   {renderSortableHeader("Solicitante", "created_by_name")}
                   <th>Estado</th>
-                  <th>Prioridad</th>
-                  <th>Asignado</th>
-                  <th style={{ textAlign: 'right' }}>Acciones</th>
+                  <th className="col-priority">Prioridad</th>
+                  <th className="col-assigned">Asignado</th>
+                  <th className="col-actions" style={{ textAlign: 'right' }}>Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -396,15 +465,26 @@ export default function Dashboard() {
                   return (
                     <tr key={req.request_id} className="request-table-row">
                       <td className="col-ticket">
-                        <Link to={`/requests/${req.request_id}`} className="ticket-badge-link">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedDetailId(req.request_id)}
+                          className="ticket-badge-link"
+                          title="Ver detalle de la solicitud"
+                          style={{ cursor: 'pointer', fontFamily: 'inherit' }}
+                        >
                           <span className="ticket-code-text">{req.ticket_code}</span>
-                        </Link>
+                        </button>
                       </td>
                       <td className="col-user">
                         <div className="user-info-cell">
                           <div className="user-avatar">{initial}</div>
                           <div>
                             <div className="user-name">{req.created_by_name || 'Usuario'}</div>
+                            {req.created_by_cedula && (
+                              <div className="user-cedula" style={{ fontSize: '0.75rem', color: '#475569', fontFamily: 'monospace', fontWeight: 500 }}>
+                                C.I. {req.created_by_cedula}
+                              </div>
+                            )}
                             <div className="user-dept">{req.department_name || ''}</div>
                           </div>
                         </div>
@@ -428,7 +508,15 @@ export default function Dashboard() {
                             onClick={() => setActiveStatusReq(req)} title="Estado" aria-label="Cambiar estado"><Settings size={14} /></button>
                           <button type="button" className="btn-action-pill btn-action-priority"
                             onClick={() => setActivePriorityReq(req)} title="Prioridad" aria-label="Cambiar prioridad"><Flame size={14} /></button>
-                          <Link to={`/requests/${req.request_id}`} className="btn-action-pill btn-action-detail" title="Ver detalle" aria-label="Ver detalle"><Eye size={14} /></Link>
+                          <button
+                            type="button"
+                            className="btn-action-pill btn-action-detail"
+                            title="Ver detalle"
+                            aria-label="Ver detalle"
+                            onClick={() => setSelectedDetailId(req.request_id)}
+                          >
+                            <Eye size={14} />
+                          </button>
                           {user && (user.role !== 'requester' || user.es_jefe) && (
                             <button type="button" className="btn-action-pill"
                               style={{ background: '#eef2ff', color: '#6366f1' }}
@@ -481,7 +569,20 @@ export default function Dashboard() {
                     <div className="kanban-empty">Sin solicitudes</div>
                   ) : (
                     statusRequests.map(req => (
-                      <Link to={`/requests/${req.request_id}`} key={req.request_id} className="kanban-card">
+                      <div
+                        key={req.request_id}
+                        className="kanban-card"
+                        onClick={() => setSelectedDetailId(req.request_id)}
+                        style={{ cursor: 'pointer' }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setSelectedDetailId(req.request_id);
+                          }
+                        }}
+                      >
                         <div className="kanban-card-header">
                           <span className="kanban-card-code">{req.ticket_code}</span>
                           <span className={`priority-pill priority-${req.priority}`} style={{ fontSize: '0.625rem', padding: '0.1rem 0.375rem' }}>
@@ -490,20 +591,23 @@ export default function Dashboard() {
                         </div>
                         <div className="kanban-card-title">{req.process_description?.substring(0, 60)}...</div>
                         <div className="kanban-card-footer">
-                          <span className="kanban-card-user" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                          <span className="kanban-card-user" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', flexWrap: 'wrap' }}>
                             <User size={12} /> {req.created_by_name || '—'}
+                            {req.created_by_cedula && (
+                              <span style={{ fontSize: '0.7rem', color: '#64748b', fontFamily: 'monospace' }}>({req.created_by_cedula})</span>
+                            )}
                           </span>
                           {req.assigned_to_name && (
                             <span className="kanban-card-assigned">→ {req.assigned_to_name}</span>
                           )}
                         </div>
                         <div className="kanban-card-actions">
-                          <button type="button" className="kanban-action-btn" title="Cambiar estado" aria-label="Cambiar estado" onClick={(e) => { e.preventDefault(); setActiveStatusReq(req); }}><Settings size={12} /></button>
+                          <button type="button" className="kanban-action-btn" title="Cambiar estado" aria-label="Cambiar estado" onClick={(e) => { e.stopPropagation(); setActiveStatusReq(req); }}><Settings size={12} /></button>
                           {user && (user.role !== 'requester' || user.es_jefe) && (
-                            <button type="button" className="kanban-action-btn" title="Asignar solicitud" aria-label="Asignar solicitud" onClick={(e) => { e.preventDefault(); setActiveAssignReq(req); }}><UserCheck size={12} /></button>
+                            <button type="button" className="kanban-action-btn" title="Asignar solicitud" aria-label="Asignar solicitud" onClick={(e) => { e.stopPropagation(); setActiveAssignReq(req); }}><UserCheck size={12} /></button>
                           )}
                         </div>
-                      </Link>
+                      </div>
                     ))
                   )}
                 </div>
@@ -516,7 +620,10 @@ export default function Dashboard() {
       {/* Modal de Estado */}
       <SelectOptionModal
         isOpen={Boolean(activeStatusReq)}
-        onClose={() => setActiveStatusReq(null)}
+        onClose={() => {
+          setActiveStatusReq(null);
+          setPendingStatus(null);
+        }}
         title="CAMBIAR ESTADO"
         description={activeStatusReq ? `Ticket ${activeStatusReq.ticket_code}` : undefined}
         options={STATUS_OPTIONS.map((opt) => ({
@@ -525,6 +632,8 @@ export default function Dashboard() {
           active: opt.value === activeStatusReq?.status,
         }))}
         noteConfig={statusNoteConfig}
+        assetConfig={statusAssetConfig}
+        initialAsset={activeStatusReq?.asset_consecutive || ''}
         onSelect={handleStatusSelect}
         submitting={modalSubmitting}
       />
@@ -563,6 +672,14 @@ export default function Dashboard() {
         onClose={() => setActiveAssignReq(null)} 
         request={activeAssignReq} 
         onAssignComplete={fetchRequests} 
+      />
+
+      {/* Modal de Detalle de Solicitud (Preserva filtros y paginación) */}
+      <RequestDetailModal
+        isOpen={Boolean(selectedDetailId)}
+        requestId={selectedDetailId}
+        onClose={() => setSelectedDetailId(null)}
+        onUpdated={fetchRequests}
       />
     </div>
   );
