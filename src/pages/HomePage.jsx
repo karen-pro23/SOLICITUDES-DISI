@@ -31,7 +31,7 @@ export default function HomePage() {
             <div className="home-card-desc">
               Enviá un requerimiento de desarrollo o reportá un error de sistema en 3 simples pasos.
             </div>
-            <div className="home-card-link" style={{ color: '#2563eb' }}>
+            <div className="home-card-link" style={{ color: 'var(--color-primary, #4E7E32)' }}>
               Iniciar Solicitud →
             </div>
           </Link>

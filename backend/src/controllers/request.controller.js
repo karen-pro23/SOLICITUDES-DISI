@@ -1,8 +1,40 @@
+const fs = require('fs');
 const requestService = require('../services/request.service');
 const fileService = require('../services/file.service');
 const commentService = require('../services/comment.service');
 const clickupService = require('../services/clickup.service');
 const pool = require('../db/pool');
+
+function extractUploadedFiles(reqFiles) {
+  if (!reqFiles) return [];
+  if (Array.isArray(reqFiles)) return reqFiles.filter(Boolean);
+  if (typeof reqFiles !== 'object') return [];
+
+  const files = [];
+  for (const [fieldName, list] of Object.entries(reqFiles)) {
+    if (!Array.isArray(list)) continue;
+    for (const file of list) {
+      if (!file) continue;
+      files.push(file.fieldname ? file : { ...file, fieldname: fieldName });
+    }
+  }
+  return files;
+}
+
+function cleanupUploadedFiles(files) {
+  for (const file of files) {
+    if (file && file.path) {
+      fs.unlink(file.path, () => {});
+    }
+  }
+}
+
+async function getIntakeOptions(req, res, next) {
+  try {
+    const options = await requestService.getIntakeOptions();
+    res.json(options);
+  } catch (err) { next(err); }
+}
 
 async function getAll(req, res, next) {
   try {
@@ -43,39 +75,63 @@ async function getById(req, res, next) {
 }
 
 async function create(req, res, next) {
-  try {
-    const data = {
-      moduleId: parseInt(req.body.moduleId, 10),
-      requestTypeId: parseInt(req.body.requestTypeId, 10),
-      priority: req.body.priority,
-      processDescription: req.body.processDescription,
-      currentBehavior: req.body.currentBehavior,
-      expectedBehavior: req.body.expectedBehavior,
-    };
+  const uploadedFiles = extractUploadedFiles(req.files);
+  let requestCreated = false;
 
-    // Validar campos obligatorios
-    if (!data.processDescription || !data.currentBehavior || !data.expectedBehavior) {
-      return res.status(400).json({ error: 'Todos los campos de contexto son obligatorios' });
+  try {
+    const body = req.body || {};
+    const isExplicitInternal = String(body.mode || '').trim().toLowerCase() === 'internal';
+    const areaIdRaw = body.areaId !== undefined && body.areaId !== null ? String(body.areaId).trim() : '';
+    const hasAreaIdInput = Boolean(areaIdRaw) && areaIdRaw.toLowerCase() !== 'null' && areaIdRaw.toLowerCase() !== 'undefined';
+    const isAuthorizedInternalRole = requestService.INTERNAL_INTAKE_ROLES.includes(req.user?.role);
+
+    if (isExplicitInternal && !isAuthorizedInternalRole) {
+      cleanupUploadedFiles(uploadedFiles);
+      return res.status(403).json({ error: 'No tienes permiso para registrar solicitudes en modo interno' });
     }
 
-    const request = await requestService.create(data, req.user.userId, req.user.departmentId);
+    const isInternalMode = isExplicitInternal || (hasAreaIdInput && isAuthorizedInternalRole);
+    let request;
 
-    // Procesar archivos si vienen
+    if (isInternalMode) {
+      request = await requestService.createInternal(body, req.user);
+    } else {
+      const data = {
+        moduleId: parseInt(body.moduleId, 10),
+        systemId: parseInt(body.systemId, 10),
+        requestTypeId: parseInt(body.requestTypeId, 10),
+        priority: body.priority,
+        processDescription: body.processDescription,
+        currentBehavior: body.currentBehavior,
+        expectedBehavior: body.expectedBehavior,
+        extension: body.extension,
+      };
+
+      // Validar campos obligatorios
+      if (!data.processDescription || !data.currentBehavior || !data.expectedBehavior) {
+        cleanupUploadedFiles(uploadedFiles);
+        return res.status(400).json({ error: 'Todos los campos de contexto son obligatorios' });
+      }
+
+      request = await requestService.create(data, req.user.userId, req.user.departmentId);
+    }
+
+    requestCreated = true;
+
+    // Procesar archivos si vienen (soporta objeto de upload.fields y fallback Array)
     const attachments = [];
-    if (req.files) {
-      for (const file of req.files) {
-        const fileType = file.fieldname === 'screenshots' ? 'screenshot' : 'document';
-        try {
-          const attachment = await fileService.saveAttachment(request.request_id, file, fileType);
-          attachments.push(attachment);
-        } catch (err) {
-          console.error('Error saving attachment:', err.message);
-        }
+    for (const file of uploadedFiles) {
+      const fileType = file.fieldname === 'screenshots' ? 'screenshot' : 'document';
+      try {
+        const attachment = await fileService.saveAttachment(request.request_id, file, fileType);
+        attachments.push(attachment);
+      } catch (err) {
+        console.error('Error saving attachment:', err.message);
       }
     }
 
     // Crear tarea en ClickUp (asíncrono, no bloquea la respuesta)
-    clickupService.createTaskFromRequest(request, request.ticket_code)
+    Promise.resolve(clickupService.createTaskFromRequest(request, request.ticket_code))
       .then(task => {
         if (task) {
           // Guardar el task_id de ClickUp en la solicitud
@@ -88,7 +144,13 @@ async function create(req, res, next) {
       .catch(err => console.error('Error creating ClickUp task:', err.message));
 
     res.status(201).json({ request, attachments });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if (!requestCreated) {
+      cleanupUploadedFiles(uploadedFiles);
+    }
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    next(err);
+  }
 }
 
 async function updateStatus(req, res, next) {
@@ -254,5 +316,18 @@ async function remove(req, res, next) {
   }
 }
 
-module.exports = { getAll, getById, create, updateStatus, updatePriority, assign, getAttachmentDownload, getAttachmentPreview, deleteAttachment, remove };
+module.exports = {
+  extractUploadedFiles,
+  getIntakeOptions,
+  getAll,
+  getById,
+  create,
+  updateStatus,
+  updatePriority,
+  assign,
+  getAttachmentDownload,
+  getAttachmentPreview,
+  deleteAttachment,
+  remove,
+};
 

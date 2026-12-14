@@ -167,7 +167,22 @@ export async function getRequest(id) {
   return data;
 }
 
+export async function getIntakeOptions() {
+  const { data } = await api.get('/requests/intake-options');
+  return data;
+}
+
 export async function createRequest(formData) {
+  const { data } = await api.post('/requests', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return data;
+}
+
+export async function createInternalRequest(formData) {
+  if (formData instanceof FormData && !formData.has('mode')) {
+    formData.append('mode', 'internal');
+  }
   const { data } = await api.post('/requests', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   });
@@ -210,6 +225,26 @@ export async function addComment(requestId, content, isInternal = false, files =
   const { data } = await api.post(`/requests/${requestId}/comments`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   });
+  return data;
+}
+
+export async function getSystems() {
+  const { data } = await api.get('/admin/systems');
+  return data.systems;
+}
+
+export async function createSystem(systemData) {
+  const { data } = await api.post('/admin/systems', systemData);
+  return data.system;
+}
+
+export async function updateSystem(id, systemData) {
+  const { data } = await api.put(`/admin/systems/${id}`, systemData);
+  return data.system;
+}
+
+export async function deleteSystem(id) {
+  const { data } = await api.delete(`/admin/systems/${id}`);
   return data;
 }
 
@@ -375,5 +410,176 @@ export async function getServiceTicketTechnicians() {
   const { data } = await api.get('/service-tickets/technicians');
   return data.technicians;
 }
+
+// Executive Control & Reporting API
+function buildCleanReportParams(params = {}) {
+  const clean = {};
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') {
+      clean[key] = value;
+    }
+  }
+  return clean;
+}
+
+function extractFilenameFromDisposition(contentDisposition, fallbackFilename) {
+  if (!contentDisposition || typeof contentDisposition !== 'string') {
+    return fallbackFilename;
+  }
+
+  const utf8Match = contentDisposition.match(/filename\*\s*=\s*UTF-8''([^;\n]+)/i);
+  if (utf8Match && utf8Match[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim().replace(/^["']|["']$/g, ''));
+    } catch {
+      return utf8Match[1].trim().replace(/^["']|["']$/g, '') || fallbackFilename;
+    }
+  }
+
+  const quotedMatch = contentDisposition.match(/filename\s*=\s*"([^"]+)"/i);
+  if (quotedMatch && quotedMatch[1]) {
+    return quotedMatch[1].trim() || fallbackFilename;
+  }
+
+  const bareMatch = contentDisposition.match(/filename\s*=\s*([^;\n]+)/i);
+  if (bareMatch && bareMatch[1]) {
+    return bareMatch[1].trim().replace(/^["']|["']$/g, '') || fallbackFilename;
+  }
+
+  return fallbackFilename;
+}
+
+async function extractBlobApiError(error, fallbackMessage) {
+  const responseData = error?.response?.data;
+
+  if (responseData instanceof Blob) {
+    try {
+      const text = await responseData.text();
+      if (text) {
+        const parsed = JSON.parse(text);
+        if (parsed?.error) return new Error(parsed.error);
+        if (parsed?.message) return new Error(parsed.message);
+      }
+    } catch {
+      // Non-JSON blob error payload; fall through to default error message
+    }
+  } else if (responseData && typeof responseData === 'object') {
+    if (responseData.error) return new Error(responseData.error);
+    if (responseData.message) return new Error(responseData.message);
+  }
+
+  return new Error(error?.message || fallbackMessage);
+}
+
+function triggerPdfDownload(blobData, filename) {
+  const pdfBlob = blobData instanceof Blob
+    ? new Blob([blobData], { type: 'application/pdf' })
+    : new Blob([blobData], { type: 'application/pdf' });
+
+  const objectUrl = window.URL.createObjectURL(pdfBlob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = filename;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  window.setTimeout(() => {
+    window.URL.revokeObjectURL(objectUrl);
+  }, 1500);
+}
+
+async function downloadReportPdf(endpoint, params, fallbackFilename, fallbackErrorMessage) {
+  try {
+    const response = await api.get(endpoint, {
+      params: buildCleanReportParams(params),
+      responseType: 'blob',
+    });
+
+    const contentDisposition = response.headers?.['content-disposition'];
+    const filename = extractFilenameFromDisposition(contentDisposition, fallbackFilename);
+    triggerPdfDownload(response.data, filename);
+    return { filename };
+  } catch (error) {
+    throw await extractBlobApiError(error, fallbackErrorMessage);
+  }
+}
+
+export const reportApi = {
+  async getSummary(params = {}) {
+    const { data } = await api.get('/reports/summary', {
+      params: buildCleanReportParams(params),
+    });
+    return data;
+  },
+
+  async getPersonReport(userId, params = {}) {
+    const { data } = await api.get(`/reports/person/${userId}`, {
+      params: buildCleanReportParams(params),
+    });
+    return data;
+  },
+
+  async downloadExecutivePdf(params = {}) {
+    const periodSlug = params.period || 'day';
+    const dateSlug = params.date || 'actual';
+    const fallbackFilename = `reporte-ejecutivo-${periodSlug}-${dateSlug}.pdf`;
+    return downloadReportPdf(
+      '/reports/executive-pdf',
+      params,
+      fallbackFilename,
+      'No se pudo generar el PDF ejecutivo'
+    );
+  },
+
+  async downloadPersonPdf(userId, params = {}) {
+    const periodSlug = params.period || 'day';
+    const dateSlug = params.date || 'actual';
+    const fallbackFilename = `reporte-persona-${userId}-${periodSlug}-${dateSlug}.pdf`;
+    return downloadReportPdf(
+      `/reports/person/${userId}/pdf`,
+      params,
+      fallbackFilename,
+      'No se pudo generar el PDF individual del colaborador'
+    );
+  },
+
+  async getWhatsappSummary(params = {}) {
+    const { data } = await api.get('/reports/whatsapp-summary', {
+      params: buildCleanReportParams(params),
+    });
+    return data;
+  },
+
+  async getDeliverySettings() {
+    const { data } = await api.get('/reports/delivery-settings');
+    return data;
+  },
+
+  async updateDeliverySettings(payload = {}) {
+    const { data } = await api.put('/reports/delivery-settings', payload);
+    return data;
+  },
+
+  async sendReportEmail(payload = {}) {
+    const { data } = await api.post('/reports/send-email', buildCleanReportParams(payload));
+    return data;
+  },
+
+  async getEmailPreview(previewId) {
+    const { data } = await api.get(`/reports/email-preview/${encodeURIComponent(previewId)}`);
+    return data;
+  },
+
+  async downloadEmailPreviewPdf(previewId, fallbackFilename = 'reporte-ejecutivo.pdf') {
+    return downloadReportPdf(
+      '/reports/email-preview/' + encodeURIComponent(previewId) + '/pdf',
+      {},
+      fallbackFilename,
+      'No se pudo descargar el PDF adjunto de la prueba'
+    );
+  },
+};
 
 export default api;

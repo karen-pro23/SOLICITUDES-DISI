@@ -70,9 +70,9 @@
 .request-detail-modal-badge {
   font-size: 0.8rem;
   font-weight: 700;
-  color: #4f46e5;
-  background: #eef2ff;
-  border: 1px solid #c7d2fe;
+  color: #2D4C1C;
+  background: #F4FAEC;
+  border: 1px solid #D4EBB4;
   padding: 0.2rem 0.6rem;
   border-radius: 9999px;
   letter-spacing: 0.04em;
@@ -142,4 +142,48 @@
   .request-detail-modal-content {
     padding: 1rem 0.875rem 2rem;
   }
+}
+
+[data-theme="dark"] .request-detail-modal-overlay {
+  background: rgba(5, 10, 7, 0.82);
+}
+
+[data-theme="dark"] .request-detail-modal-container {
+  background: #0D140F;
+  box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.72), 0 0 0 1px #263B2C;
+}
+
+[data-theme="dark"] .request-detail-modal-topbar {
+  background: #141F17;
+  border-bottom-color: #263B2C;
+}
+
+[data-theme="dark"] .request-detail-modal-title {
+  color: #EFF7EE;
+}
+
+[data-theme="dark"] .request-detail-modal-badge {
+  color: #B5DC82;
+  background: #1D3022;
+  border-color: #2E4B35;
+}
+
+[data-theme="dark"] .request-detail-modal-close-btn {
+  background: #1C2B20;
+  border-color: #263B2C;
+  color: #9BB2A0;
+}
+
+[data-theme="dark"] .request-detail-modal-close-btn:hover {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #FCA5A5;
+}
+
+[data-theme="dark"] .request-detail-modal-content::-webkit-scrollbar-track {
+  background: #111B14;
+}
+
+[data-theme="dark"] .request-detail-modal-content::-webkit-scrollbar-thumb {
+  background: #2F4A36;
 }

@@ -47,7 +47,7 @@ export default function ServiceTicketRate() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
               <div>
                 <div style={{ fontSize: '0.6875rem', color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase' }}>Ticket</div>
-                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#6366f1' }}>{ticket.ticket_code}</div>
+                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#4E7E32' }}>{ticket.ticket_code}</div>
               </div>
               <span style={{ padding: '0.375rem 0.75rem', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 600, background: ticket.status === 'CERRADA' ? '#dcfce7' : '#fef3c7', color: ticket.status === 'CERRADA' ? '#166534' : '#92400e' }}>
                 {ticket.status}

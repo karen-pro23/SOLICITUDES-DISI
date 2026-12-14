@@ -115,8 +115,8 @@ export default function AreaManagement() {
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>Gestión de Áreas</h1>
-          <p style={{ color: '#64748b', fontSize: '0.875rem', margin: '0.25rem 0 0' }}>Administra las áreas técnicas de cada departamento</p>
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--color-gray-900)', margin: 0 }}>Gestión de Áreas</h1>
+          <p style={{ color: 'var(--color-gray-500)', fontSize: '0.875rem', margin: '0.25rem 0 0' }}>Administra las áreas técnicas de cada departamento</p>
         </div>
         <button className="btn btn-primary" onClick={() => setShowForm(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -127,13 +127,13 @@ export default function AreaManagement() {
       {/* Stats Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
         {[
-          { label: 'Total Áreas', value: stats.total, color: '#6366f1', bg: '#eef2ff' },
+          { label: 'Total Áreas', value: stats.total, color: '#4E7E32', bg: '#F4FAEC' },
           { label: 'Activas', value: stats.active, color: '#10b981', bg: '#ecfdf5' },
           { label: 'Con Jefe', value: stats.withLeader, color: '#f59e0b', bg: '#fffbeb' },
-          { label: 'Con Miembros', value: stats.withMembers, color: '#8b5cf6', bg: '#f5f3ff' },
+          { label: 'Con Miembros', value: stats.withMembers, color: '#6FA14B', bg: '#E8F5D6' },
         ].map(s => (
-          <div key={s.label} style={{ background: 'white', borderRadius: '12px', padding: '1rem 1.25rem', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-            <div style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.375rem' }}>{s.label}</div>
+          <div key={s.label} style={{ background: 'var(--surface-card-solid)', borderRadius: '12px', padding: '1rem 1.25rem', border: '1px solid var(--color-gray-200)', boxShadow: 'var(--shadow-card)' }}>
+            <div style={{ fontSize: '0.6875rem', fontWeight: 600, color: 'var(--color-gray-400)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.375rem' }}>{s.label}</div>
             <div style={{ fontSize: '1.5rem', fontWeight: 800, color: s.color, fontVariantNumeric: 'tabular-nums' }}>{s.value}</div>
           </div>
         ))}
@@ -155,12 +155,12 @@ export default function AreaManagement() {
           onChange={(e) => setFilterDept(e.target.value)}
           style={{
             padding: '0.5rem 2rem 0.5rem 0.75rem',
-            border: '1px solid #e2e8f0',
+            border: '1px solid var(--color-gray-200)',
             borderRadius: '10px',
             fontSize: '0.8125rem',
             fontFamily: 'inherit',
-            background: 'white',
-            color: '#334155',
+            background: 'var(--surface-card-solid)',
+            color: 'var(--color-gray-700)',
             cursor: 'pointer',
             minWidth: '180px',
           }}
@@ -190,7 +190,7 @@ export default function AreaManagement() {
           <div style={{ overflowX: 'auto' }}>
             <table className="mgmt-table mgmt-table--areas">
               <thead>
-                <tr style={{ borderBottom: '2px solid #e2e8f0' }}>
+                <tr style={{ borderBottom: '2px solid var(--color-gray-200)' }}>
                   <th>Área</th>
                   <th className="col-optional-sm">Departamento</th>
                   <th className="col-optional">Descripción</th>
@@ -202,19 +202,17 @@ export default function AreaManagement() {
               </thead>
               <tbody>
                 {filteredAreas.map(area => (
-                  <tr key={area.area_id} style={{ borderBottom: '1px solid #f1f5f9', transition: 'background 0.15s' }}
-                    onMouseEnter={e => e.currentTarget.style.background = '#f8fafc'}
-                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
+                  <tr key={area.area_id} style={{ borderBottom: '1px solid var(--color-gray-100)', transition: 'background 0.15s' }}>
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                         <div style={{
                           width: '36px', height: '36px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          background: area.is_active ? '#eef2ff' : '#f1f5f9', color: area.is_active ? '#6366f1' : '#94a3b8', flexShrink: 0
+                          background: area.is_active ? 'var(--color-primary-lightest)' : 'var(--color-gray-100)', color: area.is_active ? 'var(--color-primary)' : 'var(--color-gray-400)', flexShrink: 0
                         }}>
                           <DeptIcon />
                         </div>
                         <div>
-                          <div style={{ fontWeight: 600, fontSize: '0.875rem', color: '#0f172a' }}>{area.name}</div>
+                          <div style={{ fontWeight: 600, fontSize: '0.875rem', color: 'var(--color-gray-900)' }}>{area.name}</div>
                         </div>
                       </div>
                     </td>
@@ -222,28 +220,28 @@ export default function AreaManagement() {
                       <span className="mgmt-badge mgmt-badge--blue">{area.department_name}</span>
                     </td>
                     <td className="col-optional cell-truncate">
-                      <span style={{ fontSize: '0.8125rem', color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>
-                        {area.description || <span style={{ color: '#cbd5e1', fontStyle: 'italic' }}>-</span>}
+                      <span style={{ fontSize: '0.8125rem', color: 'var(--color-gray-500)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>
+                        {area.description || <span style={{ color: 'var(--color-gray-400)', fontStyle: 'italic' }}>-</span>}
                       </span>
                     </td>
                     <td className="col-optional-sm">
                       {area.leader_name ? (
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                          <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: 'linear-gradient(135deg, #c7d2fe, #a5b4fc)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.625rem', fontWeight: 700, color: '#3730a3', flexShrink: 0 }}>
+                          <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: 'linear-gradient(135deg, #D4EBB4, #B5DC82)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.625rem', fontWeight: 700, color: '#2D4C1C', flexShrink: 0 }}>
                             {area.leader_name.split(' ').map(w => w[0]).join('').substring(0, 2)}
                           </div>
-                          <span style={{ fontSize: '0.8125rem', color: '#334155', fontWeight: 500 }}>{area.leader_name}</span>
+                          <span style={{ fontSize: '0.8125rem', color: 'var(--color-gray-700)', fontWeight: 500 }}>{area.leader_name}</span>
                         </div>
                       ) : (
-                        <span style={{ fontSize: '0.8125rem', color: '#cbd5e1', fontStyle: 'italic' }}>Sin asignar</span>
+                        <span style={{ fontSize: '0.8125rem', color: 'var(--color-gray-400)', fontStyle: 'italic' }}>Sin asignar</span>
                       )}
                     </td>
                     <td className="col-optional text-center">
                       <span style={{
                         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                         minWidth: '28px', height: '28px', borderRadius: '8px',
-                        background: area.member_count > 0 ? '#dcfce7' : '#f1f5f9',
-                        color: area.member_count > 0 ? '#166534' : '#94a3b8',
+                        background: area.member_count > 0 ? 'var(--color-success-bg)' : 'var(--color-gray-100)',
+                        color: area.member_count > 0 ? 'var(--color-success)' : 'var(--color-gray-400)',
                         fontSize: '0.8125rem', fontWeight: 700
                       }}>
                         {area.member_count || 0}
@@ -285,20 +283,20 @@ export default function AreaManagement() {
             <form onSubmit={handleSubmit}>
               <div className="modal-body">
                 <div className="form-group">
-                  <label style={{ fontWeight: 600, fontSize: '0.8125rem', color: '#334155', marginBottom: '0.375rem', display: 'block' }}>Departamento *</label>
+                  <label style={{ fontWeight: 600, fontSize: '0.8125rem', color: 'var(--color-gray-700)', marginBottom: '0.375rem', display: 'block' }}>Departamento *</label>
                   <select
                     value={formData.departmentId}
                     onChange={e => setFormData({ ...formData, departmentId: e.target.value })}
                     required
                     disabled={!!editingArea}
-                    style={{ width: '100%', padding: '0.625rem 0.875rem', border: '2px solid #e2e8f0', borderRadius: '8px', fontSize: '0.875rem', fontFamily: 'inherit', background: editingArea ? '#f8fafc' : 'white', cursor: editingArea ? 'not-allowed' : 'pointer' }}
+                    style={{ width: '100%', padding: '0.625rem 0.875rem', border: '2px solid var(--color-gray-200)', borderRadius: '8px', fontSize: '0.875rem', fontFamily: 'inherit', background: editingArea ? 'var(--color-gray-100)' : 'var(--surface-card-solid)', cursor: editingArea ? 'not-allowed' : 'pointer' }}
                   >
                     <option value="">Seleccionar departamento...</option>
                     {departments.map(d => <option key={d.department_id} value={d.department_id}>{d.name}</option>)}
                   </select>
                 </div>
                 <div className="form-group">
-                  <label style={{ fontWeight: 600, fontSize: '0.8125rem', color: '#334155', marginBottom: '0.375rem', display: 'block' }}>Nombre del Área *</label>
+                  <label style={{ fontWeight: 600, fontSize: '0.8125rem', color: 'var(--color-gray-700)', marginBottom: '0.375rem', display: 'block' }}>Nombre del Área *</label>
                   <input
                     type="text"
                     value={formData.name}
@@ -306,17 +304,17 @@ export default function AreaManagement() {
                     placeholder="Ej: DESARROLLO, SOPORTE, REDES..."
                     required
                     autoFocus
-                    style={{ width: '100%', padding: '0.625rem 0.875rem', border: '2px solid #e2e8f0', borderRadius: '8px', fontSize: '0.875rem', fontFamily: 'inherit', letterSpacing: '0.02em' }}
+                    style={{ width: '100%', padding: '0.625rem 0.875rem', border: '2px solid var(--color-gray-200)', borderRadius: '8px', fontSize: '0.875rem', fontFamily: 'inherit', letterSpacing: '0.02em' }}
                   />
                 </div>
                 <div className="form-group">
-                  <label style={{ fontWeight: 600, fontSize: '0.8125rem', color: '#334155', marginBottom: '0.375rem', display: 'block' }}>Descripción <span style={{ color: '#94a3b8', fontWeight: 400 }}>(opcional)</span></label>
+                  <label style={{ fontWeight: 600, fontSize: '0.8125rem', color: 'var(--color-gray-700)', marginBottom: '0.375rem', display: 'block' }}>Descripción <span style={{ color: 'var(--color-gray-400)', fontWeight: 400 }}>(opcional)</span></label>
                   <textarea
                     value={formData.description}
                     onChange={e => setFormData({ ...formData, description: e.target.value })}
                     placeholder="Qué hace esta área..."
                     rows={3}
-                    style={{ width: '100%', padding: '0.625rem 0.875rem', border: '2px solid #e2e8f0', borderRadius: '8px', fontSize: '0.875rem', fontFamily: 'inherit', resize: 'vertical' }}
+                    style={{ width: '100%', padding: '0.625rem 0.875rem', border: '2px solid var(--color-gray-200)', borderRadius: '8px', fontSize: '0.875rem', fontFamily: 'inherit', resize: 'vertical' }}
                   />
                 </div>
               </div>

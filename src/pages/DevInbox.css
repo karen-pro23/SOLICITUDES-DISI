@@ -380,7 +380,7 @@
 }
 
 .status-dropdown-dot[data-status='PENDIENTE'] { background: #f59e0b; }
-.status-dropdown-dot[data-status='EN_PROCESO'] { background: #6366f1; }
+.status-dropdown-dot[data-status='EN_PROCESO'] { background: #2563eb; }
 .status-dropdown-dot[data-status='EN_PRUEBAS'] { background: #06b6d4; }
 .status-dropdown-dot[data-status='COMPLETADA'] { background: #10b981; }
 .status-dropdown-dot[data-status='RECHAZADA'] { background: #ef4444; }
@@ -703,4 +703,61 @@
   .modal-overlay {
     display: none !important;
   }
+}
+
+/* ═══════════════════════════════════════════════════════
+   Dark Mode — DevInbox Kanban
+   ═══════════════════════════════════════════════════════ */
+
+[data-theme="dark"] .kanban-card {
+  background: #162219;
+  border-color: #263B2C;
+}
+
+[data-theme="dark"] .kanban-card-header,
+[data-theme="dark"] .kanban-card-actions {
+  background: #121C15;
+  border-color: #263B2C;
+}
+
+[data-theme="dark"] .kanban-card-desc {
+  background: #111B14;
+  border-color: #263B2C;
+  color: #B7CAB9;
+}
+
+[data-theme="dark"] .status-dropdown-menu {
+  background: #162219;
+  border-color: #2F4A36;
+  box-shadow: var(--shadow-xl);
+}
+
+[data-theme="dark"] .module-badge-systems {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7DD3FC;
+}
+
+[data-theme="dark"] .module-badge-other {
+  background: #1C2B20;
+  color: #9BB2A0;
+}
+
+[data-theme="dark"] .priority-alta {
+  background: rgba(239, 68, 68, 0.18);
+  color: #FCA5A5;
+}
+
+[data-theme="dark"] .priority-media {
+  background: rgba(245, 158, 11, 0.18);
+  color: #FCD34D;
+}
+
+[data-theme="dark"] .priority-baja {
+  background: #1C2B20;
+  color: #B7CAB9;
+}
+
+[data-theme="dark"] .modal-card {
+  background: #162219;
+  border: 1px solid #263B2C;
 }

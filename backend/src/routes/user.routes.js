@@ -14,11 +14,11 @@ router.get('/search-requesters', searchRequesters);
 router.get('/department/:id', getByDepartment);
 router.get('/area/:id', getByArea);
 
-router.use(requireRole('admin', 'super_admin'));
+router.use(requireRole('admin', 'super_admin', 'director', 'sub_director'));
 router.get('/', getAll);
 router.get('/:id', getById);
 router.post('/', create);
 router.put('/:id', update);
-router.delete('/:id', remove);
+router.delete('/:id', requireRole('admin', 'super_admin', 'director'), remove);
 
 module.exports = router;

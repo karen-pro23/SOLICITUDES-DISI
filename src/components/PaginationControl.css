@@ -60,9 +60,9 @@
 }
 
 .btn-page:hover:not(:disabled) {
-  background: #eff6ff;
-  border-color: #bfdbfe;
-  color: #2563eb;
+  background: var(--color-primary-lightest, #E8F5D6);
+  border-color: var(--color-primary-border, #D4EBB4);
+  color: var(--color-primary, #4E7E32);
 }
 
 .btn-page:disabled {
@@ -99,10 +99,10 @@
 }
 
 .btn-page-number.active {
-  background: #2563eb;
+  background: var(--color-primary, #4E7E32);
   color: white;
   font-weight: 700;
-  box-shadow: 0 2px 4px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 2px 4px rgba(78, 126, 50, 0.25);
 }
 
 .page-ellipsis {
@@ -123,4 +123,41 @@
   .pagination-buttons {
     justify-content: center;
   }
+}
+
+[data-theme="dark"] .pagination-bar {
+  background: #162219;
+  border-color: #263B2C;
+  border-top-color: #1F3124;
+  box-shadow: var(--shadow-sm);
+}
+
+[data-theme="dark"] .pagination-limit-select select,
+[data-theme="dark"] .btn-page {
+  background: #111B14;
+  border-color: #263B2C;
+  color: #CFE0D1;
+}
+
+[data-theme="dark"] .btn-page:hover:not(:disabled) {
+  background: #1D3022;
+  border-color: #2E4B35;
+  color: #B5DC82;
+}
+
+[data-theme="dark"] .btn-page:disabled {
+  background: #121C15;
+}
+
+[data-theme="dark"] .btn-page-number {
+  color: #9BB2A0;
+}
+
+[data-theme="dark"] .btn-page-number:hover {
+  background: #1C2B20;
+  color: #EFF7EE;
+}
+
+[data-theme="dark"] .page-ellipsis {
+  color: #7B9480;
 }

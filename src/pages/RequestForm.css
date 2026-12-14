@@ -51,7 +51,7 @@
 
 .stepper-progress-bar-fill {
   height: 100%;
-  background: linear-gradient(90deg, #3b82f6 0%, #2563eb 100%);
+  background: linear-gradient(90deg, #6FA14B 0%, #4E7E32 100%);
   transition: width 0.35s ease-in-out;
 }
 
@@ -79,8 +79,8 @@
 }
 
 .step-tab.is-active {
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
+  background: #F4FAEC;
+  border: 1px solid #D4EBB4;
 }
 
 .step-badge {
@@ -99,9 +99,9 @@
 }
 
 .step-tab.is-active .step-badge {
-  background: #2563eb;
+  background: #4E7E32;
   color: white;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 0 0 3px rgba(111, 161, 75, 0.25);
 }
 
 .step-tab.is-completed .step-badge {
@@ -264,8 +264,8 @@
 .form-group textarea:focus,
 .form-group select:focus {
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+  border-color: #4E7E32;
+  box-shadow: 0 0 0 3px rgba(111, 161, 75, 0.25);
 }
 
 .form-group input::placeholder,
@@ -327,9 +327,9 @@
 }
 
 .template-chip:hover {
-  background: #eff6ff;
-  color: #2563eb;
-  border-color: #bfdbfe;
+  background: #F4FAEC;
+  color: #2D4C1C;
+  border-color: #D4EBB4;
 }
 
 /* ── Drag & Drop Dropzones ─────────────────────────── */
@@ -359,13 +359,13 @@
 
 .dropzone:hover,
 .dropzone.is-dragover {
-  border-color: #2563eb;
-  background: #eff6ff;
+  border-color: #4E7E32;
+  background: #F4FAEC;
 }
 
 .dropzone.is-dragover {
   transform: scale(1.01);
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15);
+  box-shadow: 0 4px 12px rgba(78, 126, 50, 0.18);
 }
 
 .dropzone.is-disabled {
@@ -389,7 +389,7 @@
 }
 
 .dropzone-browse {
-  color: #2563eb;
+  color: #4E7E32;
   font-weight: 600;
   text-decoration: underline;
   cursor: pointer;
@@ -582,15 +582,15 @@
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  background: linear-gradient(135deg, #4E7E32 0%, #3F6827 100%);
   color: white;
   border-color: transparent;
-  box-shadow: 0 2px 4px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 2px 6px rgba(78, 126, 50, 0.26);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+  background: linear-gradient(135deg, #6FA14B 0%, #4E7E32 100%);
+  box-shadow: 0 4px 12px rgba(78, 126, 50, 0.36);
   transform: translateY(-1px);
 }
 
@@ -1188,4 +1188,170 @@
   text-align: center;
   font-size: 0.8125rem;
   color: #64748b;
+}
+
+/* ═══════════════════════════════════════════════════════
+   Dark Mode — Request Form & Global Buttons
+   ═══════════════════════════════════════════════════════ */
+
+[data-theme="dark"] .btn-outline {
+  background: #162219;
+  color: #CFE0D1;
+  border-color: #2F4A36;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+[data-theme="dark"] .btn-outline:hover {
+  background: #1C2B20;
+  border-color: #4E7E32;
+  color: #EFF7EE;
+}
+
+[data-theme="dark"] .btn-primary {
+  background: linear-gradient(135deg, #6DA844 0%, #4E7E32 100%);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+
+[data-theme="dark"] .btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #7EBE52 0%, #5B9235 100%);
+}
+
+[data-theme="dark"] .stepper-nav,
+[data-theme="dark"] .request-form,
+[data-theme="dark"] .screenshot-tile,
+[data-theme="dark"] .document-item {
+  background: #162219;
+  border-color: #263B2C;
+}
+
+[data-theme="dark"] .step-tab.is-active {
+  background: #1D3022;
+  border-color: #2E4B35;
+}
+
+[data-theme="dark"] .form-group input,
+[data-theme="dark"] .form-group textarea,
+[data-theme="dark"] .form-group select {
+  background: #111B14;
+  border-color: #263B2C;
+  color: #EFF7EE;
+}
+
+[data-theme="dark"] .form-group .form-input-found {
+  background: #1C2B20;
+  color: #B7CAB9;
+}
+
+[data-theme="dark"] .template-chip {
+  background: #1C2B20;
+  color: #CFE0D1;
+  border-color: #263B2C;
+}
+
+[data-theme="dark"] .template-chip:hover {
+  background: #1D3022;
+  color: #D5EFC0;
+  border-color: #3D6245;
+}
+
+[data-theme="dark"] .evidencias-container {
+  border-top-color: #263B2C;
+}
+
+[data-theme="dark"] .evidencias-container h3,
+[data-theme="dark"] .document-name {
+  color: #EFF7EE;
+}
+
+[data-theme="dark"] .evidencias-subtitle,
+[data-theme="dark"] .dropzone-text,
+[data-theme="dark"] .screenshot-name,
+[data-theme="dark"] .requester-item-meta,
+[data-theme="dark"] .requester-dropdown-empty {
+  color: #9BB2A0;
+}
+
+[data-theme="dark"] .dropzone {
+  background: #111B14;
+  border-color: #2F4A36;
+}
+
+[data-theme="dark"] .dropzone:hover,
+[data-theme="dark"] .dropzone.is-dragover {
+  background: #162419;
+  border-color: var(--color-primary);
+}
+
+[data-theme="dark"] .dropzone.is-disabled {
+  background: #141F17;
+  border-color: #263B2C;
+}
+
+[data-theme="dark"] .dropzone-browse {
+  color: #B5DC82;
+}
+
+[data-theme="dark"] .upload-paste-tip {
+  background: #142218;
+  border-color: #2E4B35;
+  color: #B5DC82;
+}
+
+[data-theme="dark"] .upload-paste-tip kbd {
+  background: #1C2B20;
+  border-color: #3D6245;
+  color: #D5EFC0;
+}
+
+[data-theme="dark"] .upload-count-badge {
+  background: #1C2B20;
+  color: #B7CAB9;
+}
+
+[data-theme="dark"] .screenshot-meta {
+  background: #121C15;
+  border-top-color: #263B2C;
+}
+
+[data-theme="dark"] .step-actions,
+[data-theme="dark"] .form-actions-step {
+  border-top-color: #263B2C;
+}
+
+[data-theme="dark"] .alert-error,
+[data-theme="dark"] .upload-notice-error {
+  background: rgba(239, 68, 68, 0.14);
+  color: #FCA5A5;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+[data-theme="dark"] .upload-notice-warning,
+[data-theme="dark"] .persona-badge-new {
+  background: rgba(245, 158, 11, 0.16);
+  color: #FCD34D;
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+[data-theme="dark"] .upload-notice-success,
+[data-theme="dark"] .persona-badge-found {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6EE7B7;
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+[data-theme="dark"] .upload-notice-info {
+  background: rgba(14, 165, 233, 0.16);
+  color: #7DD3FC;
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+[data-theme="dark"] .pdf-view-btn {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7DD3FC;
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+[data-theme="dark"] .requester-item-cedula {
+  background: #1D3022;
+  color: #B5DC82;
 }

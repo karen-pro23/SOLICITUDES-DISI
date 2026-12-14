@@ -37,11 +37,27 @@ async function searchRequesters(req, res, next) {
   } catch (err) { next(err); }
 }
 
+const ELEVATED_ROLES_BY_ACTOR = {
+  sub_director: new Set(['super_admin', 'admin', 'director']),
+  director: new Set(['super_admin']),
+  admin: new Set(['super_admin']),
+  super_admin: new Set(),
+};
+
+function canActorManageRole(actorRole, targetRole) {
+  const blocked = ELEVATED_ROLES_BY_ACTOR[actorRole];
+  if (!blocked) return false;
+  return !blocked.has(targetRole);
+}
+
 async function create(req, res, next) {
   try {
-    const { fullName, email, password, role, departmentId, areaId, cedula, es_jefe } = req.body;
+    const { fullName, email, password, role } = req.body;
     if (!fullName || !email || !password || !role) {
       return res.status(400).json({ error: 'Todos los campos básicos son requeridos' });
+    }
+    if (!canActorManageRole(req.user.role, role)) {
+      return res.status(403).json({ error: 'No tiene permisos para asignar un rol superior al suyo' });
     }
     const user = await userService.create(req.body);
     res.status(201).json({ user });
@@ -53,7 +69,19 @@ async function create(req, res, next) {
 
 async function update(req, res, next) {
   try {
-    const user = await userService.update(parseInt(req.params.id, 10), req.body);
+    const targetId = parseInt(req.params.id, 10);
+    const existing = await userService.findById(targetId);
+    if (!existing) return res.status(404).json({ error: 'Usuario no encontrado' });
+
+    const isSelf = Number(req.user.userId) === Number(targetId);
+    if (!isSelf && !canActorManageRole(req.user.role, existing.role)) {
+      return res.status(403).json({ error: 'No tiene permisos para modificar un usuario de jerarquía superior' });
+    }
+    if (req.body.role && req.body.role !== existing.role && !canActorManageRole(req.user.role, req.body.role)) {
+      return res.status(403).json({ error: 'No tiene permisos para asignar ese rol' });
+    }
+
+    const user = await userService.update(targetId, req.body);
     if (!user) return res.status(404).json({ error: 'Usuario no encontrado' });
     res.json({ user });
   } catch (err) {
@@ -64,7 +92,13 @@ async function update(req, res, next) {
 
 async function remove(req, res, next) {
   try {
-    await userService.remove(parseInt(req.params.id, 10));
+    const targetId = parseInt(req.params.id, 10);
+    const existing = await userService.findById(targetId);
+    if (!existing) return res.status(404).json({ error: 'Usuario no encontrado' });
+    if (!canActorManageRole(req.user.role, existing.role)) {
+      return res.status(403).json({ error: 'No tiene permisos para eliminar un usuario de jerarquía superior' });
+    }
+    await userService.remove(targetId);
     res.json({ message: 'Usuario eliminado' });
   } catch (err) { next(err); }
 }

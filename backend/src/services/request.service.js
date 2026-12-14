@@ -3,6 +3,100 @@ const pool = require('../db/pool');
 // VALID_TRANSITIONS se eliminó para permitir cualquier cambio de estado
 
 const VALID_PRIORITIES = ['baja', 'media', 'alta'];
+const INTERNAL_INTAKE_ROLES = [
+  'super_admin',
+  'admin',
+  'director',
+  'sub_director',
+  'jefe_area',
+  'jefe_st',
+];
+
+function normalizeOptionalPositiveInt(raw) {
+  if (raw === undefined || raw === null) {
+    return { provided: false, value: null, invalid: false };
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.toLowerCase() === 'null' || trimmed.toLowerCase() === 'undefined') {
+      return { provided: false, value: null, invalid: false };
+    }
+    if (!/^\d+$/.test(trimmed)) {
+      return { provided: true, value: null, invalid: true };
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+      return { provided: true, value: null, invalid: true };
+    }
+    return { provided: true, value: parsed, invalid: false };
+  }
+  if (typeof raw === 'number') {
+    if (!Number.isSafeInteger(raw) || raw <= 0) {
+      return { provided: true, value: null, invalid: true };
+    }
+    return { provided: true, value: raw, invalid: false };
+  }
+  return { provided: true, value: null, invalid: true };
+}
+
+function deriveInternalInitialStatus(assignedTo) {
+  const hasAssignee = Number.isSafeInteger(assignedTo) && assignedTo > 0;
+  return {
+    status: hasAssignee ? 'ASIGNADA' : 'PENDIENTE',
+    shouldSetServiceStartTime: hasAssignee,
+  };
+}
+
+function isSupportAreaName(areaName) {
+  if (!areaName || typeof areaName !== 'string') return false;
+  const normalized = areaName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .trim();
+  return (
+    normalized.includes('SOPORTE') ||
+    normalized.includes('SERVICIO TECNICO') ||
+    /\bST\b/.test(normalized)
+  );
+}
+
+async function resolveInternalRequestTypeId(client, { requestTypeId, moduleId, areaName }) {
+  if (requestTypeId) {
+    const explicit = await client.query(
+      'SELECT request_type_id FROM request_types WHERE request_type_id = $1',
+      [requestTypeId]
+    );
+    if (explicit.rows.length === 0) {
+      throw Object.assign(new Error('Tipo de solicitud no encontrado'), { status: 404 });
+    }
+    return Number(explicit.rows[0].request_type_id);
+  }
+
+  const preferServiceTicket = !moduleId && isSupportAreaName(areaName);
+  const primaryId = preferServiceTicket ? 8 : 2;
+  const secondaryId = preferServiceTicket ? 2 : 8;
+
+  const fallback = await client.query(
+    `SELECT request_type_id
+     FROM request_types
+     ORDER BY
+       CASE
+         WHEN request_type_id = $1 THEN 1
+         WHEN request_type_id = $2 THEN 2
+         ELSE 3
+       END,
+       request_type_id ASC
+     LIMIT 1`,
+    [primaryId, secondaryId]
+  );
+
+  if (fallback.rows.length === 0) {
+    throw Object.assign(new Error('No existen tipos de solicitud configurados en el sistema'), { status: 500 });
+  }
+
+  return Number(fallback.rows[0].request_type_id);
+}
 
 // Devuelve el área del actor para el rol jefe_area. El token ya incluye areaId;
 // los tokens antiguos pueden no traerla, así que en ese caso la consultamos en
@@ -19,6 +113,7 @@ async function findAll(filters, userId, userRole, userDeptId, isBoss, isDeptBoss
                  LEFT JOIN users creator ON creator.user_id = r.created_by
                  LEFT JOIN users assignee ON assignee.user_id = r.assigned_to
                  LEFT JOIN modules m ON m.module_id = r.module_id
+                 LEFT JOIN systems s ON s.system_id = COALESCE(r.system_id, m.system_id)
                  LEFT JOIN request_types rt ON rt.request_type_id = r.request_type_id
                  LEFT JOIN departments d ON d.department_id = r.department_id
                  LEFT JOIN departments creator_d ON creator_d.department_id = creator.department_id
@@ -46,19 +141,21 @@ async function findAll(filters, userId, userRole, userDeptId, isBoss, isDeptBoss
       break;
 
     case 'jefe_st':
-      // Jefe de servicio técnico ve solo solicitudes tipo Servicio Técnico (type_id = 8)
-      conditions.push(`r.request_type_id = 8`);
+      // Jefe de servicio técnico ve solicitudes tipo Servicio Técnico (type_id = 8) o las que él mismo cargó
+      conditions.push(`(r.request_type_id = 8 OR r.created_by = $${idx})`);
+      values.push(userId);
+      idx++;
       break;
 
     case 'jefe_area': {
-      // Ve las solicitudes de SU área, las que él creó sin derivar y las asignadas a él
+      // Ve las solicitudes de SU área, las que él creó y las asignadas a él
       const actorAreaId = await getActorAreaId(userId, userRole, userAreaId);
       if (actorAreaId) {
-        conditions.push(`(r.area_id = $${idx} OR (r.created_by = $${idx + 1} AND r.area_id IS NULL) OR r.assigned_to = $${idx + 1})`);
+        conditions.push(`(r.area_id = $${idx} OR r.created_by = $${idx + 1} OR r.assigned_to = $${idx + 1})`);
         values.push(actorAreaId, userId);
         idx += 2;
       } else {
-        conditions.push(`((r.created_by = $${idx} AND r.area_id IS NULL) OR r.assigned_to = $${idx})`);
+        conditions.push(`(r.created_by = $${idx} OR r.assigned_to = $${idx})`);
         values.push(userId);
         idx += 1;
       }
@@ -142,11 +239,13 @@ async function findAll(filters, userId, userRole, userDeptId, isBoss, isDeptBoss
              creator.full_name as created_by_name,
              creator.cedula as created_by_cedula,
              assignee.full_name as assigned_to_name,
-             m.name as module_name,
+             COALESCE(m.name, s.name) as module_name,
+             s.name as system_name,
              m.is_systems,
              rt.name as request_type_name,
              COALESCE(d.name, creator_d.name, 'SIN DEPARTAMENTO') as department_name,
-             assigned_d.name as assigned_department_name
+             assigned_d.name as assigned_department_name,
+             a.name as area_name
              ${baseSql} ${whereClause}`;
 
   const queryValues = [...values];
@@ -237,7 +336,8 @@ async function findById(requestId, userRole, userDeptId, isBoss, userId, isDeptB
              creator.full_name as created_by_name,
              creator.cedula as created_by_cedula,
              assignee.full_name as assigned_to_name,
-             m.name as module_name,
+             COALESCE(m.name, s.name) as module_name,
+             s.name as system_name,
              m.is_systems,
              rt.name as request_type_name,
              COALESCE(d.name, creator_d.name, 'SIN DEPARTAMENTO') as department_name,
@@ -247,6 +347,7 @@ async function findById(requestId, userRole, userDeptId, isBoss, userId, isDeptB
              LEFT JOIN users creator ON creator.user_id = r.created_by
              LEFT JOIN users assignee ON assignee.user_id = r.assigned_to
              LEFT JOIN modules m ON m.module_id = r.module_id
+             LEFT JOIN systems s ON s.system_id = COALESCE(r.system_id, m.system_id)
              LEFT JOIN request_types rt ON rt.request_type_id = r.request_type_id
              LEFT JOIN departments d ON d.department_id = r.department_id
              LEFT JOIN departments creator_d ON creator_d.department_id = creator.department_id
@@ -273,14 +374,14 @@ async function findById(requestId, userRole, userDeptId, isBoss, userId, isDeptB
       break;
 
     case 'jefe_area': {
-      // Ve las solicitudes de SU área, las que él creó sin derivar y las asignadas a él
+      // Ve las solicitudes de SU área, las que él creó y las asignadas a él
       const actorAreaId = await getActorAreaId(userId, userRole, userAreaId);
       if (actorAreaId) {
-        sql += ` AND (r.area_id = $${idx} OR (r.created_by = $${idx + 1} AND r.area_id IS NULL) OR r.assigned_to = $${idx + 1})`;
+        sql += ` AND (r.area_id = $${idx} OR r.created_by = $${idx + 1} OR r.assigned_to = $${idx + 1})`;
         values.push(actorAreaId, userId);
         idx += 2;
       } else {
-        sql += ` AND ((r.created_by = $${idx} AND r.area_id IS NULL) OR r.assigned_to = $${idx})`;
+        sql += ` AND (r.created_by = $${idx} OR r.assigned_to = $${idx})`;
         values.push(userId);
         idx += 1;
       }
@@ -295,9 +396,10 @@ async function findById(requestId, userRole, userDeptId, isBoss, userId, isDeptB
       break;
 
     case 'jefe_st':
-      // Jefe de servicio técnico: ve solicitudes tipo ST (type_id = 8),
-      // igual que en findAll. Sin esto cae al default y devuelve 404.
-      sql += ` AND r.request_type_id = 8`;
+      // Jefe de servicio técnico: ve solicitudes tipo ST (type_id = 8) o las creadas por él mismo
+      sql += ` AND (r.request_type_id = 8 OR r.created_by = $${idx})`;
+      values.push(userId);
+      idx++;
       break;
 
     case 'requester':
@@ -315,22 +417,272 @@ async function findById(requestId, userRole, userDeptId, isBoss, userId, isDeptB
   return result.rows[0] || null;
 }
 
+// Resolves the system for a request. When a module is given without a system the
+// system is derived from the module; when both are given the module must belong
+// to the system (400 otherwise). Returns { moduleId, systemId } (nullable).
+async function resolveSystemForModule(db, { moduleId, systemId }) {
+  const cleanModuleId = Number.isSafeInteger(moduleId) && moduleId > 0 ? moduleId : null;
+  const cleanSystemId = Number.isSafeInteger(systemId) && systemId > 0 ? systemId : null;
+  let resolvedSystemId = cleanSystemId;
+
+  if (cleanSystemId) {
+    const sys = await db.query(
+      'SELECT system_id FROM systems WHERE system_id = $1 AND is_active = true',
+      [cleanSystemId]
+    );
+    if (sys.rows.length === 0) {
+      throw Object.assign(new Error('Sistema no encontrado o inactivo'), { status: 404 });
+    }
+  }
+
+  if (cleanModuleId) {
+    const mod = await db.query(
+      'SELECT module_id, system_id FROM modules WHERE module_id = $1 AND is_active = true',
+      [cleanModuleId]
+    );
+    if (mod.rows.length === 0) {
+      throw Object.assign(new Error('Módulo no encontrado o inactivo'), { status: 404 });
+    }
+    const moduleSystemId = mod.rows[0].system_id ? Number(mod.rows[0].system_id) : null;
+    if (cleanSystemId && moduleSystemId !== cleanSystemId) {
+      throw Object.assign(new Error('El módulo seleccionado no pertenece al sistema indicado'), { status: 400 });
+    }
+    if (!cleanSystemId) resolvedSystemId = moduleSystemId;
+  }
+
+  return { moduleId: cleanModuleId, systemId: resolvedSystemId };
+}
+
 async function create(data, userId, userDeptId) {
-  const { moduleId, requestTypeId, priority, processDescription, currentBehavior, expectedBehavior, extension } = data;
+  const { requestTypeId, priority, processDescription, currentBehavior, expectedBehavior, extension } = data;
   const cleanPriority = ['baja', 'media', 'alta'].includes((priority || '').toLowerCase().trim())
     ? priority.toLowerCase().trim()
     : 'media';
 
+  const resolved = await resolveSystemForModule(pool, {
+    moduleId: data.moduleId,
+    systemId: data.systemId,
+  });
+
   const result = await pool.query(
-    `INSERT INTO requests (created_by, department_id, module_id, request_type_id, priority,
+    `INSERT INTO requests (created_by, department_id, module_id, system_id, request_type_id, priority,
       process_description, current_behavior, expected_behavior, extension)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      RETURNING *`,
-    [userId, userDeptId, moduleId || null, requestTypeId, cleanPriority,
+    [userId, userDeptId, resolved.moduleId, resolved.systemId, requestTypeId, cleanPriority,
      processDescription, currentBehavior, expectedBehavior, extension || null]
   );
 
   return result.rows[0];
+}
+
+async function createInternal(data, user, db = pool) {
+  if (!user || !INTERNAL_INTAKE_ROLES.includes(user.role)) {
+    throw Object.assign(new Error('No tienes permiso para registrar solicitudes internas'), { status: 403 });
+  }
+
+  const areaParsed = normalizeOptionalPositiveInt(data.areaId);
+  if (!areaParsed.provided || areaParsed.invalid) {
+    throw Object.assign(new Error('El área destino es obligatoria y debe ser un identificador válido'), { status: 400 });
+  }
+
+  const processDescription = typeof data.processDescription === 'string'
+    ? data.processDescription.trim()
+    : '';
+  if (!processDescription) {
+    throw Object.assign(new Error('Los detalles de la solicitud son obligatorios'), { status: 400 });
+  }
+
+  const moduleParsed = normalizeOptionalPositiveInt(data.moduleId);
+  if (moduleParsed.invalid) {
+    throw Object.assign(new Error('El módulo seleccionado no es válido'), { status: 400 });
+  }
+
+  const systemParsed = normalizeOptionalPositiveInt(data.systemId);
+  if (systemParsed.invalid) {
+    throw Object.assign(new Error('El sistema seleccionado no es válido'), { status: 400 });
+  }
+
+  const assigneeRaw = data.assignedTo !== undefined ? data.assignedTo : data.assigneeId;
+  const assigneeParsed = normalizeOptionalPositiveInt(assigneeRaw);
+  if (assigneeParsed.invalid) {
+    throw Object.assign(new Error('El usuario asignado no es válido'), { status: 400 });
+  }
+
+  const requestTypeParsed = normalizeOptionalPositiveInt(data.requestTypeId);
+  if (requestTypeParsed.invalid) {
+    throw Object.assign(new Error('El tipo de solicitud no es válido'), { status: 400 });
+  }
+
+  const rawPriority = typeof data.priority === 'string' ? data.priority.trim().toLowerCase() : '';
+  let cleanPriority = 'media';
+  if (rawPriority) {
+    if (!VALID_PRIORITIES.includes(rawPriority)) {
+      throw Object.assign(new Error('Prioridad inválida. Valores permitidos: baja, media o alta'), { status: 400 });
+    }
+    cleanPriority = rawPriority;
+  }
+
+  const rawNote = typeof data.requesterNote === 'string' && data.requesterNote.trim()
+    ? data.requesterNote
+    : (typeof data.observation === 'string' ? data.observation : '');
+  const cleanNote = rawNote.trim();
+  const currentBehavior = cleanNote
+    ? `SOLICITADO POR / OBSERVACIÓN: ${cleanNote}`
+    : 'CARGA INTERNA DIRECTA';
+  const expectedBehavior = 'ATENCIÓN INTERNA DEL ÁREA ASIGNADA';
+  const cleanExtension = typeof data.extension === 'string' && data.extension.trim()
+    ? data.extension.trim()
+    : null;
+
+  const { status: initialStatus, shouldSetServiceStartTime } = deriveInternalInitialStatus(assigneeParsed.value);
+
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`SELECT set_config('app.current_user_id', $1, true)`, [String(user.userId)]);
+
+    const areaResult = await client.query(
+      `SELECT area_id, name, department_id
+       FROM areas
+       WHERE area_id = $1 AND is_active = true`,
+      [areaParsed.value]
+    );
+    if (areaResult.rows.length === 0) {
+      throw Object.assign(new Error('Área no encontrada o inactiva'), { status: 404 });
+    }
+    const area = areaResult.rows[0];
+
+    const resolvedSystem = await resolveSystemForModule(client, {
+      moduleId: moduleParsed.value,
+      systemId: systemParsed.value,
+    });
+
+    if (assigneeParsed.value) {
+      const userResult = await client.query(
+        `SELECT user_id
+         FROM users
+         WHERE user_id = $1 AND is_active = true AND role != 'requester'`,
+        [assigneeParsed.value]
+      );
+      if (userResult.rows.length === 0) {
+        throw Object.assign(new Error('Usuario asignado no encontrado o no elegible'), { status: 404 });
+      }
+    }
+
+    const resolvedRequestTypeId = await resolveInternalRequestTypeId(client, {
+      requestTypeId: requestTypeParsed.value,
+      moduleId: moduleParsed.value,
+      areaName: area.name,
+    });
+
+    const departmentId = user.departmentId || area.department_id || null;
+    const assignedDepartmentId = area.department_id || null;
+
+    const insertResult = await client.query(
+      `INSERT INTO requests (
+         created_by, department_id, assigned_department_id, area_id,
+         module_id, request_type_id, priority,
+         process_description, current_behavior, expected_behavior,
+         assigned_to, status, service_start_time, extension, system_id       )
+       VALUES (
+         $1, $2, $3, $4,
+         $5, $6, $7,
+         $8, $9, $10,
+         $11, $12, CASE WHEN $13::boolean THEN now() ELSE NULL END, $14, $15
+       )
+       RETURNING *`,
+      [
+        user.userId,
+        departmentId,
+        assignedDepartmentId,
+        area.area_id,
+        moduleParsed.value,
+        resolvedRequestTypeId,
+        cleanPriority,
+        processDescription,
+        currentBehavior,
+        expectedBehavior,
+        assigneeParsed.value,
+        initialStatus,
+        shouldSetServiceStartTime,
+        cleanExtension,
+        resolvedSystem.systemId,
+      ]
+    );
+
+    const createdRequest = insertResult.rows[0];
+
+    await client.query(
+      `INSERT INTO request_status_history (request_id, from_status, to_status, changed_by, comment)
+       VALUES ($1, NULL, $2, $3, $4)`,
+      [
+        createdRequest.request_id,
+        initialStatus,
+        user.userId,
+        assigneeParsed.value
+          ? 'CARGA INTERNA CON ASIGNACIÓN DIRECTA'
+          : 'CARGA INTERNA DIRECTA',
+      ]
+    );
+
+    await client.query('COMMIT');
+    return createdRequest;
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch (_) { /* ya terminada */ }
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function getIntakeOptions(db = pool) {
+  const [areasRes, modulesRes, usersRes, systemsRes] = await Promise.all([
+    db.query(
+      `SELECT a.area_id, a.name, a.description, a.department_id,
+              d.name as department_name
+       FROM areas a
+       JOIN departments d ON d.department_id = a.department_id
+       WHERE a.is_active = TRUE AND d.is_it = TRUE
+       ORDER BY a.name ASC`
+    ),
+    db.query(
+      `SELECT m.module_id, m.name, m.is_systems, m.system_id
+       FROM modules m
+       WHERE m.is_active = true
+       ORDER BY m.name ASC`
+    ),
+    db.query(
+      `SELECT u.user_id, u.full_name, u.username, u.role, u.position,
+              u.department_id, d.name as department_name,
+              u.area_id, a.name as area_name
+       FROM users u
+       LEFT JOIN departments d ON d.department_id = u.department_id
+       LEFT JOIN areas a ON a.area_id = u.area_id
+       WHERE u.is_active = true AND u.role != 'requester'
+       ORDER BY u.full_name ASC`
+    ),
+    db.query(
+      `SELECT s.system_id, s.name
+       FROM systems s
+       WHERE s.is_active = true
+       ORDER BY s.name ASC`
+    ),
+  ]);
+
+  const modules = modulesRes.rows;
+  const systems = systemsRes.rows.map((s) => ({
+    ...s,
+    modules: modules.filter((m) => m.system_id !== null && m.system_id !== undefined
+      && String(m.system_id) === String(s.system_id)),
+  }));
+
+  return {
+    areas: areasRes.rows,
+    modules,
+    systems,
+    users: usersRes.rows,
+  };
 }
 
 async function updateStatus(requestId, newStatus, rejectionReason, userId, userRole, userDeptId, isBoss, isDeptBoss = false, assetConsecutive = null, observation = null) {
@@ -659,5 +1011,23 @@ async function remove(requestId, userRole, userDeptId, isBoss, userId, isDeptBos
   return result.rows[0];
 }
 
-module.exports = { findAll, findById, create, updateStatus, updatePriority, assign, getAttachments, getHistory, remove };
+module.exports = {
+  INTERNAL_INTAKE_ROLES,
+  normalizeOptionalPositiveInt,
+  deriveInternalInitialStatus,
+  isSupportAreaName,
+  resolveInternalRequestTypeId,
+  resolveSystemForModule,
+  findAll,
+  findById,
+  create,
+  createInternal,
+  getIntakeOptions,
+  updateStatus,
+  updatePriority,
+  assign,
+  getAttachments,
+  getHistory,
+  remove,
+};
 

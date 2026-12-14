@@ -1,5 +1,12 @@
 const areaService = require('../services/area.service');
 
+async function getAll(req, res, next) {
+  try {
+    const areas = await areaService.getAll();
+    res.json({ areas });
+  } catch (err) { next(err); }
+}
+
 async function getByDepartment(req, res, next) {
   try {
     const departmentId = parseInt(req.params.departmentId, 10);
@@ -63,4 +70,4 @@ async function getAreasByUser(req, res, next) {
   } catch (err) { next(err); }
 }
 
-module.exports = { getByDepartment, getById, create, update, remove, getAreasByUser };
+module.exports = { getAll, getByDepartment, getById, create, update, remove, getAreasByUser };

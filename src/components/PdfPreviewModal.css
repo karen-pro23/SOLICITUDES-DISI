@@ -67,3 +67,8 @@
   height: 100%;
   border: none;
 }
+
+[data-theme="dark"] .pdf-preview-card {
+  background: #162219;
+  border: 1px solid #263B2C;
+}

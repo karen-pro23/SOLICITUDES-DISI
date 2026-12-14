@@ -91,7 +91,7 @@ export default function SearchRequests() {
 
       <div style={{ maxWidth: '800px', margin: '0 auto', padding: '2rem 1.5rem' }}>
         <div style={{ marginBottom: '2rem' }}>
-          <Link to="/" style={{ fontSize: '0.875rem', color: '#6366f1', textDecoration: 'none', fontWeight: 600 }}>
+          <Link to="/" style={{ fontSize: '0.875rem', color: '#4E7E32', textDecoration: 'none', fontWeight: 600 }}>
             ← Volver al inicio
           </Link>
         </div>
@@ -309,14 +309,14 @@ export default function SearchRequests() {
 
             {/* Respuesta generada por IA */}
             {selectedRequest.request.ai_generated_response && (
-              <div style={{ marginBottom: '1.25rem', background: '#f5f3ff', padding: '1rem', borderRadius: '10px', border: '1px solid #ddd6fe', borderLeft: '4px solid #7c3aed' }}>
-                <h4 style={{ fontSize: '0.75rem', color: '#7c3aed', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.375rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#7c3aed" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <div style={{ marginBottom: '1.25rem', background: '#F4FAEC', padding: '1rem', borderRadius: '10px', border: '1px solid #D4EBB4', borderLeft: '4px solid #4E7E32' }}>
+                <h4 style={{ fontSize: '0.75rem', color: '#2D4C1C', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.375rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2D4C1C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M12 2a4 4 0 0 1 4 4v1a2 2 0 0 1 2 2h1a2 2 0 0 1 2 2v1a2 2 0 0 1-2 2h-1a4 4 0 0 1-8 0H5a2 2 0 0 1-2-2v-1a2 2 0 0 1 2-2h1a2 2 0 0 1 2-2V6a4 4 0 0 1 4-4z" />
                   </svg>
                   Respuesta Generada
                 </h4>
-                <p style={{ color: '#5b21b6', lineHeight: 1.7, fontSize: '0.9375rem', whiteSpace: 'pre-wrap' }}>{parseMarkdown(selectedRequest.request.ai_generated_response)}</p>
+                <p style={{ color: '#2D4C1C', lineHeight: 1.7, fontSize: '0.9375rem', whiteSpace: 'pre-wrap' }}>{parseMarkdown(selectedRequest.request.ai_generated_response)}</p>
               </div>
             )}
 
@@ -386,7 +386,7 @@ export default function SearchRequests() {
                               {att.mime_type?.startsWith('image/') && (
                                 <button
                                   onClick={() => setImagePreviewModal({ src: `/api/public/requests/${selectedRequest.request.request_id}/attachments/${att.attachment_id}/preview`, alt: att.file_name })}
-                                  style={{ fontSize: '0.7rem', fontWeight: 600, padding: '0.2rem 0.5rem', background: '#e0e7ff', color: '#3730a3', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
+                                  style={{ fontSize: '0.7rem', fontWeight: 600, padding: '0.2rem 0.5rem', background: '#E8F5D6', color: '#2D4C1C', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
                                 >
                                   Ver
                                 </button>
@@ -394,7 +394,7 @@ export default function SearchRequests() {
                               {att.mime_type === 'application/pdf' && (
                                 <button
                                   onClick={() => setPdfPreviewModal({ url: `/api/public/requests/${selectedRequest.request.request_id}/attachments/${att.attachment_id}/preview`, name: att.file_name })}
-                                  style={{ fontSize: '0.7rem', fontWeight: 600, padding: '0.2rem 0.5rem', background: '#e0e7ff', color: '#3730a3', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
+                                  style={{ fontSize: '0.7rem', fontWeight: 600, padding: '0.2rem 0.5rem', background: '#E8F5D6', color: '#2D4C1C', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
                                 >
                                   Ver
                                 </button>
@@ -433,7 +433,7 @@ export default function SearchRequests() {
                         width: '10px',
                         height: '10px',
                         borderRadius: '50%',
-                        background: '#6366f1',
+                        background: '#4E7E32',
                       }} />
                       <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                         <StatusBadge status={h.to_status} />
