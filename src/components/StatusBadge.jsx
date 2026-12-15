@@ -4,7 +4,7 @@ const STATUS_STYLES = {
   PENDIENTE: { bg: '#fef3c7', color: '#92400e', label: 'Pendiente' },
   RECHAZADA: { bg: '#fee2e2', color: '#991b1b', label: 'Rechazada' },
   EN_PROCESO: { bg: '#dbeafe', color: '#1e40af', label: 'En Proceso' },
-  EN_PRUEBAS: { bg: '#e0e7ff', color: '#3730a3', label: 'En Pruebas' },
+  EN_PRUEBAS: { bg: '#ccfbf1', color: '#115e59', label: 'En Pruebas' },
   COMPLETADA: { bg: '#d1fae5', color: '#065f46', label: 'Completada' },
   ASIGNADA: { bg: '#e0f2fe', color: '#0369a1', label: 'Asignada' },
 };

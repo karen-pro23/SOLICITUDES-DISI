@@ -13,6 +13,8 @@ const publicRoutes = require('./routes/public.routes');
 const aiRoutes = require('./routes/ai.routes');
 const areaRoutes = require('./routes/area.routes');
 const serviceTicketRoutes = require('./routes/serviceTicket.routes');
+const reportRoutes = require('./routes/report.routes');
+const { startReportScheduler } = require('./services/reportScheduler.service');
 const { authenticate } = require('./middleware/auth.middleware');
 
 const app = express();
@@ -83,6 +85,7 @@ app.use('/api/admin', authenticate, adminRoutes);
 app.use('/api/ai', authenticate, aiRoutes);
 app.use('/api/areas', areaRoutes);
 app.use('/api/service-tickets', serviceTicketRoutes);
+app.use('/api/reports', authenticate, reportRoutes);
 
 // Error handler
 app.use((err, req, res, next) => {
@@ -125,6 +128,7 @@ app.use((err, req, res, next) => {
 // Start
 app.listen(config.port, () => {
   console.log(`Server running on port ${config.port}`);
+  startReportScheduler();
 });
 
 module.exports = app;

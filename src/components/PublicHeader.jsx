@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import ThemeToggle from './ThemeToggle';
 
 export default function PublicHeader() {
   const { user } = useAuth();
@@ -8,12 +9,12 @@ export default function PublicHeader() {
   const isActive = (path) => location.pathname === path;
 
   return (
-    <header className="header" style={{ position: 'sticky', top: 0, zIndex: 100, backdropFilter: 'blur(12px)', background: 'rgba(255, 255, 255, 0.92)' }}>
+    <header className="header public-header">
       <div className="header-info">
         <Link to="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
           <div style={{
             width: '36px', height: '36px', borderRadius: '10px', flexShrink: 0,
-            background: 'linear-gradient(135deg, #1e40af 0%, #2563eb 100%)',
+            background: 'linear-gradient(135deg, #4E7E32 0%, #6FA14B 100%)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             color: 'white', fontWeight: 800, fontSize: '1rem',
           }}>
@@ -54,8 +55,10 @@ export default function PublicHeader() {
           <span className="btn-text-desktop">Nueva</span>
         </Link>
 
+        <ThemeToggle />
+
         {user ? (
-          <Link to="/dashboard" className="btn btn-sm btn-primary" style={{ background: '#0f172a' }}>
+          <Link to="/dashboard" className="btn btn-sm btn-primary public-header-panel-btn">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /></svg>
             <span className="btn-text-desktop">Panel</span>
           </Link>

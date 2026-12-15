@@ -3,9 +3,10 @@ const multer = require('multer');
 const path = require('path');
 const config = require('../config/env');
 const {
-  getAll, getById, create, updateStatus, updatePriority, assign,
+  getAll, getById, getIntakeOptions, create, updateStatus, updatePriority, assign,
   getAttachmentDownload, getAttachmentPreview, deleteAttachment, remove,
 } = require('../controllers/request.controller');
+const { INTERNAL_INTAKE_ROLES } = require('../services/request.service');
 const commentController = require('../controllers/comment.controller');
 const { requireRole } = require('../middleware/auth.middleware');
 
@@ -61,6 +62,7 @@ function handleUploadMiddleware(req, res, next) {
 
 // Rutas de solicitudes
 router.get('/', getAll);
+router.get('/intake-options', requireRole(INTERNAL_INTAKE_ROLES), getIntakeOptions);
 router.get('/:id', getById);
 router.post('/', handleUploadMiddleware, create);
 router.patch('/:id/status', updateStatus);

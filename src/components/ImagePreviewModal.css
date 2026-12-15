@@ -49,3 +49,9 @@
   object-fit: contain;
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
 }
+
+[data-theme="dark"] .image-preview-close {
+  background: #1C2B20;
+  color: #EFF7EE;
+  border: 1px solid #2F4A36;
+}

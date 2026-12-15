@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import ThemeToggle from './ThemeToggle';
 
 const ROLE_LABELS = {
   super_admin: 'Super Admin',
@@ -50,27 +51,30 @@ export default function Header({ user, toggleMobileMenu }) {
           </div>
         </div>
       </div>
-      {user.role === 'recepcion' && (
-        <Link
-          to="/buscar"
-          className="btn btn-outline btn-sm header-consult"
-          title="Consultar el estado de una solicitud por cédula o número de ticket"
-        >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+      <div className="header-actions">
+        {user.role === 'recepcion' && (
+          <Link
+            to="/buscar"
+            className="btn btn-outline btn-sm header-consult"
+            title="Consultar el estado de una solicitud por cédula o número de ticket"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <span className="header-consult-text">Consultar estado</span>
+          </Link>
+        )}
+        <ThemeToggle />
+        <button className="btn btn-outline btn-sm btn-logout" onClick={logout}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
           </svg>
-          <span className="header-consult-text">Consultar estado</span>
-        </Link>
-      )}
-      <button className="btn btn-outline btn-sm btn-logout" onClick={logout}>
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-          <polyline points="16 17 21 12 16 7" />
-          <line x1="21" y1="12" x2="9" y2="12" />
-        </svg>
-        <span className="logout-text">Cerrar Sesión</span>
-      </button>
+          <span className="logout-text">Cerrar Sesión</span>
+        </button>
+      </div>
     </header>
   );
 }

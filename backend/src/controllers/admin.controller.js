@@ -9,43 +9,169 @@ function normalizeText(str) {
     .trim();
 }
 
+// Sistemas CRUD
+async function getSystems(req, res, next) {
+  try {
+    const result = await pool.query(
+      `SELECT s.*, COUNT(m.module_id)::int AS module_count,
+              COUNT(m.module_id) FILTER (WHERE m.is_active)::int AS active_module_count
+       FROM systems s
+       LEFT JOIN modules m ON m.system_id = s.system_id
+       GROUP BY s.system_id
+       ORDER BY s.name`
+    );
+    res.json({ systems: result.rows });
+  } catch (err) { next(err); }
+}
+
+async function createSystem(req, res, next) {
+  try {
+    const { name, description } = req.body;
+    if (!name || !String(name).trim()) return res.status(400).json({ error: 'El nombre es obligatorio' });
+    const result = await pool.query(
+      'INSERT INTO systems (name, description) VALUES ($1, $2) RETURNING *',
+      [normalizeText(String(name)), description ? normalizeText(String(description)) : null]
+    );
+    res.status(201).json({ system: result.rows[0] });
+  } catch (err) {
+    if (err.code === '23505') return res.status(409).json({ error: 'El sistema ya existe' });
+    next(err);
+  }
+}
+
+async function updateSystem(req, res, next) {
+  try {
+    const { name, description, isActive } = req.body;
+    const hasDescription = Object.prototype.hasOwnProperty.call(req.body, 'description');
+    const cleanDescription = hasDescription
+      ? (description && String(description).trim() ? normalizeText(String(description)) : null)
+      : null;
+    const result = await pool.query(
+      `UPDATE systems
+       SET name = COALESCE($1, name),
+           description = CASE WHEN $2::boolean THEN $3 ELSE description END,
+           is_active = COALESCE($4, is_active)
+       WHERE system_id = $5 RETURNING *`,
+      [
+        name && String(name).trim() ? normalizeText(String(name)) : null,
+        hasDescription,
+        cleanDescription,
+        isActive ?? null,
+        parseInt(req.params.id, 10),
+      ]
+    );
+    if (result.rows.length === 0) return res.status(404).json({ error: 'Sistema no encontrado' });
+    res.json({ system: result.rows[0] });
+  } catch (err) {
+    if (err.code === '23505') return res.status(409).json({ error: 'El sistema ya existe' });
+    next(err);
+  }
+}
+
+async function deleteSystem(req, res, next) {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const refs = await pool.query(
+      `SELECT (SELECT COUNT(*)::int FROM modules WHERE system_id = $1) AS modules,
+              (SELECT COUNT(*)::int FROM requests WHERE system_id = $1) AS requests`,
+      [id]
+    );
+    const { modules, requests } = refs.rows[0];
+    if (modules > 0 || requests > 0) {
+      return res.status(409).json({
+        error: 'No se puede eliminar el sistema porque tiene módulos o solicitudes asociadas. Desactívelo en su lugar.',
+      });
+    }
+    const result = await pool.query('DELETE FROM systems WHERE system_id = $1 RETURNING system_id', [id]);
+    if (result.rows.length === 0) return res.status(404).json({ error: 'Sistema no encontrado' });
+    res.json({ message: 'Sistema eliminado' });
+  } catch (err) { next(err); }
+}
+
 // Módulos CRUD
 async function getModules(req, res, next) {
   try {
-    const result = await pool.query('SELECT * FROM modules ORDER BY name');
+    const result = await pool.query(
+      `SELECT m.*, s.name AS system_name
+       FROM modules m LEFT JOIN systems s ON s.system_id = m.system_id
+       ORDER BY m.name`
+    );
     res.json({ modules: result.rows });
   } catch (err) { next(err); }
 }
 
+function parseSystemId(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const n = parseInt(value, 10);
+  return Number.isInteger(n) ? n : NaN;
+}
+
 async function createModule(req, res, next) {
   try {
-    const { name, description } = req.body;
+    const { name, description, systemId, isSystems } = req.body;
+    if (!name || !String(name).trim()) return res.status(400).json({ error: 'El nombre del módulo es obligatorio' });
+    const sysId = parseSystemId(systemId);
+    if (Number.isNaN(sysId)) return res.status(400).json({ error: 'Sistema inválido' });
+    const inserted = await pool.query(
+      'INSERT INTO modules (name, description, system_id, is_systems) VALUES ($1, $2, $3, $4) RETURNING module_id',
+      [normalizeText(String(name)), description && String(description).trim() ? normalizeText(String(description)) : null, sysId, isSystems ?? true]
+    );
     const result = await pool.query(
-      'INSERT INTO modules (name, description) VALUES ($1, $2) RETURNING *',
-      [normalizeText(name), description ? normalizeText(description) : null]
+      `SELECT m.*, s.name AS system_name
+       FROM modules m LEFT JOIN systems s ON s.system_id = m.system_id
+       WHERE m.module_id = $1`,
+      [inserted.rows[0].module_id]
     );
     res.status(201).json({ module: result.rows[0] });
   } catch (err) {
     if (err.code === '23505') return res.status(409).json({ error: 'El módulo ya existe' });
+    if (err.code === '23503') return res.status(400).json({ error: 'Sistema inválido' });
     next(err);
   }
 }
 
 async function updateModule(req, res, next) {
   try {
-    const { name, description, isActive, isSystems } = req.body;
-    const result = await pool.query(
+    const { name, description, isActive, isSystems, systemId } = req.body;
+    const hasDescription = Object.prototype.hasOwnProperty.call(req.body, 'description');
+    const cleanDescription = hasDescription
+      ? (description && String(description).trim() ? normalizeText(String(description)) : null)
+      : null;
+    const hasSystemId = Object.prototype.hasOwnProperty.call(req.body, 'systemId');
+    const sysId = hasSystemId ? parseSystemId(systemId) : null;
+    if (Number.isNaN(sysId)) return res.status(400).json({ error: 'Sistema inválido' });
+    const updated = await pool.query(
       `UPDATE modules
        SET name = COALESCE($1, name),
-           description = COALESCE($2, description),
-           is_active = COALESCE($3, is_active),
-           is_systems = COALESCE($4, is_systems)
-       WHERE module_id = $5 RETURNING *`,
-      [name ? normalizeText(name) : null, description ? normalizeText(description) : null, isActive ?? null, isSystems ?? null, parseInt(req.params.id, 10)]
+           description = CASE WHEN $2::boolean THEN $3 ELSE description END,
+           is_active = COALESCE($4, is_active),
+           is_systems = COALESCE($5, is_systems),
+           system_id = CASE WHEN $6::boolean THEN $7 ELSE system_id END
+       WHERE module_id = $8 RETURNING module_id`,
+      [
+        name && String(name).trim() ? normalizeText(String(name)) : null,
+        hasDescription,
+        cleanDescription,
+        isActive ?? null,
+        isSystems ?? null,
+        hasSystemId,
+        sysId,
+        parseInt(req.params.id, 10),
+      ]
     );
-    if (result.rows.length === 0) return res.status(404).json({ error: 'Módulo no encontrado' });
+    if (updated.rows.length === 0) return res.status(404).json({ error: 'Módulo no encontrado' });
+    const result = await pool.query(
+      `SELECT m.*, s.name AS system_name
+       FROM modules m LEFT JOIN systems s ON s.system_id = m.system_id
+       WHERE m.module_id = $1`,
+      [updated.rows[0].module_id]
+    );
     res.json({ module: result.rows[0] });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if (err.code === '23505') return res.status(409).json({ error: 'El módulo ya existe' });
+    if (err.code === '23503') return res.status(400).json({ error: 'Sistema inválido' });
+    next(err);
+  }
 }
 
 async function deleteModule(req, res, next) {
@@ -54,7 +180,14 @@ async function deleteModule(req, res, next) {
       [parseInt(req.params.id, 10)]);
     if (result.rows.length === 0) return res.status(404).json({ error: 'Módulo no encontrado' });
     res.json({ message: 'Módulo eliminado' });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if (err.code === '23503') {
+      return res.status(409).json({
+        error: 'No se puede eliminar el módulo porque tiene solicitudes asociadas. Desactívelo en su lugar.',
+      });
+    }
+    next(err);
+  }
 }
 
 // Tipos de solicitud CRUD
@@ -181,6 +314,7 @@ async function getMetrics(req, res, next) {
 }
 
 module.exports = {
+  getSystems, createSystem, updateSystem, deleteSystem,
   getModules, createModule, updateModule, deleteModule,
   getRequestTypes, createRequestType, updateRequestType, deleteRequestType,
   getDepartments, createDepartment, updateDepartment, deleteDepartment, getMetrics,

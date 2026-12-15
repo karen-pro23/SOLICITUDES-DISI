@@ -2,10 +2,10 @@ import { Link } from 'react-router-dom';
 
 const adminCards = [
   { to: '/admin/users', title: 'Usuarios', desc: 'Gestionar usuarios del sistema' },
-  { to: '/admin/modules', title: 'Módulos y Tipos', desc: 'Configurar módulos y tipos de solicitud' },
-  { to: '/admin/departments', title: 'Departamentos', desc: 'Gestionar áreas de la organización' },
+  { to: '/admin/systems', title: 'Sistemas y Módulos', desc: 'Configurar sistemas, módulos y tipos de solicitud' },
+  { to: '/admin/departments', title: 'Departamentos', desc: 'Gestionar departamentos de la organización' },
   { to: '/admin/areas', title: 'Áreas', desc: 'Gestionar áreas dentro de cada departamento' },
-  { to: '/admin/metrics', title: 'Métricas', desc: 'Dashboard de métricas de gestión' },
+  { to: '/admin/metrics', title: 'Control y Reportes', desc: 'Tablero ejecutivo, gráficas y reportes PDF' },
 ];
 
 export default function AdminPanel() {

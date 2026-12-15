@@ -21,7 +21,7 @@ const ROLE_LABELS = {
 const STATUS_COLORS = {
   PENDIENTE: { bg: '#fef3c7', color: '#92400e', label: 'Pendiente' },
   ASIGNADA: { bg: '#dbeafe', color: '#1e40af', label: 'Asignada' },
-  EN_PROCESO: { bg: '#e0e7ff', color: '#4338ca', label: 'En Proceso' },
+  EN_PROCESO: { bg: '#dbeafe', color: '#1e40af', label: 'En Proceso' },
   COMPLETADA: { bg: '#dcfce7', color: '#166534', label: 'Completada' },
 };
 
@@ -239,10 +239,10 @@ export default function ServiceTicketDashboard() {
       {stats && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
           {[
-            { label: 'Total', value: stats.total, color: '#6366f1' },
+            { label: 'Total', value: stats.total, color: '#4E7E32' },
             { label: 'Pendientes', value: stats.pending, color: '#f59e0b' },
             { label: 'Asignadas', value: stats.assigned, color: '#3b82f6' },
-            { label: 'En Proceso', value: stats.in_progress, color: '#8b5cf6' },
+            { label: 'En Proceso', value: stats.in_progress, color: '#0284c7' },
             { label: 'Cerradas', value: stats.closed, color: '#10b981' },
             { label: 'Satisfechos', value: stats.satisfied, color: '#22c55e' },
             { label: 'No Satisfechos', value: stats.unsatisfied, color: '#ef4444' },
@@ -267,7 +267,7 @@ export default function ServiceTicketDashboard() {
               return (
                 <div key={st} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.375rem 0', borderBottom: '1px solid #f1f5f9', fontSize: '0.8125rem' }}>
                   <span style={{ color: '#475569' }}>{st}</span>
-                  <span style={{ fontWeight: 600, color: '#6366f1' }}>{count}</span>
+                  <span style={{ fontWeight: 600, color: '#4E7E32' }}>{count}</span>
                 </div>
               );
             })}
@@ -305,7 +305,7 @@ export default function ServiceTicketDashboard() {
                 {tickets.filter(t => t.service_start_time && t.service_close_time).slice(0, 5).map(t => (
                   <div key={t.request_id} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.375rem 0', borderBottom: '1px solid #f1f5f9', fontSize: '0.8125rem' }}>
                     <span style={{ color: '#475569' }}>{t.ticket_code}</span>
-                    <span style={{ fontWeight: 600, color: '#6366f1' }}>{calcResponseTime(t)}</span>
+                    <span style={{ fontWeight: 600, color: '#4E7E32' }}>{calcResponseTime(t)}</span>
                   </div>
                 ))}
               </div>
@@ -367,7 +367,7 @@ export default function ServiceTicketDashboard() {
                           onMouseEnter={e => e.currentTarget.style.background = '#f8fafc'}
                           onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
                           <td>
-                            <Link to={`/requests/${t.request_id}`} style={{ fontWeight: 700, color: '#6366f1', fontSize: '0.8125rem', textDecoration: 'none' }}>
+                            <Link to={`/requests/${t.request_id}`} style={{ fontWeight: 700, color: '#4E7E32', fontSize: '0.8125rem', textDecoration: 'none' }}>
                               {t.ticket_code}
                             </Link>
                           </td>
@@ -378,7 +378,7 @@ export default function ServiceTicketDashboard() {
                             )}
                             <div style={{ fontSize: '0.6875rem', color: '#94a3b8' }}>{t.department_name || ''}</div>
                           </td>
-                          <td className="col-optional"><code style={{ fontSize: '0.75rem', color: '#6366f1', background: '#eef2ff', padding: '0.1rem 0.375rem', borderRadius: '4px' }}>{t.extension || '-'}</code></td>
+                          <td className="col-optional"><code style={{ fontSize: '0.75rem', color: '#2D4C1C', background: '#E8F5D6', padding: '0.1rem 0.375rem', borderRadius: '4px' }}>{t.extension || '-'}</code></td>
                           <td className="col-optional"><code style={{ fontSize: '0.75rem', color: t.asset_consecutive ? '#0284c7' : '#94a3b8', background: t.asset_consecutive ? '#f0f9ff' : '#f8fafc', padding: '0.1rem 0.375rem', borderRadius: '4px' }}>{t.asset_consecutive || '—'}</code></td>
                           <td><span className="mgmt-badge" style={{ background: st.bg, color: st.color }}>{st.label}</span></td>
                           <td className="col-optional"><span style={{ fontSize: '0.8125rem' }}>{t.technician_name || <span style={{ color: '#cbd5e1' }}>Sin asignar</span>}</span></td>

@@ -1,5 +1,17 @@
 const pool = require('../db/pool');
 
+async function getAll() {
+  const result = await pool.query(
+    `SELECT a.area_id, a.name, a.description, a.department_id, a.is_active,
+            d.name as department_name
+     FROM areas a
+     LEFT JOIN departments d ON d.department_id = a.department_id
+     WHERE a.is_active = true
+     ORDER BY a.name ASC`
+  );
+  return result.rows;
+}
+
 async function getByDepartment(departmentId) {
   const result = await pool.query(
     `SELECT a.*, 
@@ -90,4 +102,4 @@ async function getAreasByUser(userId) {
   return result.rows;
 }
 
-module.exports = { getByDepartment, getById, create, update, remove, getAreasByUser };
+module.exports = { getAll, getByDepartment, getById, create, update, remove, getAreasByUser };

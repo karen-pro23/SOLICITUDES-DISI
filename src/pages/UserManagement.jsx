@@ -7,8 +7,8 @@ import './AdminPage.css';
 
 const ROLES = [
   { value: 'super_admin', label: 'Super Administrador', color: '#dc2626', bg: '#fef2f2' },
-  { value: 'director', label: 'Director', color: '#7c3aed', bg: '#f5f3ff' },
-  { value: 'sub_director', label: 'Sub Director', color: '#6366f1', bg: '#eef2ff' },
+  { value: 'director', label: 'Director', color: '#2D4C1C', bg: '#E8F5D6' },
+  { value: 'sub_director', label: 'Sub Director', color: '#4E7E32', bg: '#F4FAEC' },
   { value: 'recepcion', label: 'Recepción', color: '#0891b2', bg: '#ecfeff' },
   { value: 'jefe_area', label: 'Jefe de Área', color: '#d97706', bg: '#fffbeb' },
   { value: 'jefe_st', label: 'Jefe Servicio Técnico', color: '#0d9488', bg: '#f0fdfa' },
@@ -143,8 +143,8 @@ export default function UserManagement() {
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>Usuarios del Equipo</h1>
-          <p style={{ color: '#64748b', fontSize: '0.875rem', margin: '0.25rem 0 0' }}>Personal del sistema (no incluye solicitantes)</p>
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--color-gray-900)', margin: 0 }}>Usuarios del Equipo</h1>
+          <p style={{ color: 'var(--color-gray-500)', fontSize: '0.875rem', margin: '0.25rem 0 0' }}>Personal del sistema (no incluye solicitantes)</p>
         </div>
         <button className="btn btn-primary" onClick={() => { resetForm(); setShowForm(true); }} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -155,13 +155,13 @@ export default function UserManagement() {
       {/* Stats */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
         {[
-          { label: 'Total', value: stats.total, color: '#6366f1', bg: '#eef2ff' },
+          { label: 'Total', value: stats.total, color: '#4E7E32', bg: '#F4FAEC' },
           { label: 'Activos', value: stats.active, color: '#10b981', bg: '#ecfdf5' },
           { label: 'Jefes', value: stats.jefes, color: '#f59e0b', bg: '#fffbeb' },
-          { label: 'Devs/Técnicos', value: stats.devs, color: '#8b5cf6', bg: '#f5f3ff' },
+          { label: 'Devs/Técnicos', value: stats.devs, color: '#0284c7', bg: '#e0f2fe' },
         ].map(s => (
-          <div key={s.label} style={{ background: 'white', borderRadius: '12px', padding: '1rem 1.25rem', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-            <div style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.375rem' }}>{s.label}</div>
+          <div key={s.label} style={{ background: 'var(--surface-card-solid)', borderRadius: '12px', padding: '1rem 1.25rem', border: '1px solid var(--color-gray-200)', boxShadow: 'var(--shadow-card)' }}>
+            <div style={{ fontSize: '0.6875rem', fontWeight: 600, color: 'var(--color-gray-400)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.375rem' }}>{s.label}</div>
             <div style={{ fontSize: '1.5rem', fontWeight: 800, color: s.color, fontVariantNumeric: 'tabular-nums' }}>{s.value}</div>
           </div>
         ))}
@@ -174,7 +174,7 @@ export default function UserManagement() {
           <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar nombre, email, cédula..." />
         </div>
         <select value={filterRole} onChange={e => setFilterRole(e.target.value)}
-          style={{ padding: '0.5rem 2rem 0.5rem 0.75rem', border: '1px solid #e2e8f0', borderRadius: '10px', fontSize: '0.8125rem', fontFamily: 'inherit', background: 'white', color: '#334155', cursor: 'pointer', minWidth: '160px' }}>
+          style={{ padding: '0.5rem 2rem 0.5rem 0.75rem', border: '1px solid var(--color-gray-200)', borderRadius: '10px', fontSize: '0.8125rem', fontFamily: 'inherit', background: 'var(--surface-card-solid)', color: 'var(--color-gray-700)', cursor: 'pointer', minWidth: '160px' }}>
           <option value="">Todos los roles</option>
           {ROLES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
         </select>
@@ -209,9 +209,7 @@ export default function UserManagement() {
                 {filteredUsers.map(u => {
                   const roleInfo = ROLE_MAP[u.role] || { color: '#64748b', bg: '#f1f5f9' };
                   return (
-                    <tr key={u.user_id} style={{ borderBottom: '1px solid #f1f5f9' }}
-                      onMouseEnter={e => e.currentTarget.style.background = '#f8fafc'}
-                      onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
+                    <tr key={u.user_id} style={{ borderBottom: '1px solid var(--color-gray-100)' }}>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                           <div style={{
@@ -224,21 +222,21 @@ export default function UserManagement() {
                             {u.full_name.split(' ').map(w => w[0]).join('').substring(0, 2)}
                           </div>
                           <div>
-                            <div style={{ fontWeight: 600, fontSize: '0.875rem', color: '#0f172a' }}>{u.full_name}</div>
-                            {isAreaChief(u) && <span style={{ fontSize: '0.625rem', fontWeight: 700, color: '#d97706', background: '#fef3c7', padding: '0.1rem 0.375rem', borderRadius: '4px', marginTop: '0.125rem', display: 'inline-block' }}>JEFE</span>}
+                            <div style={{ fontWeight: 600, fontSize: '0.875rem', color: 'var(--color-gray-900)' }}>{u.full_name}</div>
+                            {isAreaChief(u) && <span style={{ fontSize: '0.625rem', fontWeight: 700, color: 'var(--color-warning)', background: 'var(--color-warning-bg)', padding: '0.1rem 0.375rem', borderRadius: '4px', marginTop: '0.125rem', display: 'inline-block' }}>JEFE</span>}
                           </div>
                         </div>
                       </td>
-                      <td className="col-optional"><code style={{ fontSize: '0.8125rem', color: '#6366f1', background: '#eef2ff', padding: '0.15rem 0.5rem', borderRadius: '4px' }}>{u.username || '-'}</code></td>
-                      <td className="col-optional"><span style={{ fontSize: '0.8125rem', color: '#64748b', fontVariantNumeric: 'tabular-nums' }}>{u.cedula || '-'}</span></td>
-                      <td className="col-optional"><span style={{ fontSize: '0.8125rem', color: '#334155' }}>{u.email}</span></td>
+                      <td className="col-optional"><code style={{ fontSize: '0.8125rem', color: 'var(--color-primary-darker)', background: 'var(--color-primary-lightest)', padding: '0.15rem 0.5rem', borderRadius: '4px' }}>{u.username || '-'}</code></td>
+                      <td className="col-optional"><span style={{ fontSize: '0.8125rem', color: 'var(--color-gray-500)', fontVariantNumeric: 'tabular-nums' }}>{u.cedula || '-'}</span></td>
+                      <td className="col-optional"><span style={{ fontSize: '0.8125rem', color: 'var(--color-gray-700)' }}>{u.email}</span></td>
                       <td>
                         <span className="mgmt-badge" style={{ background: roleInfo.bg, color: roleInfo.color }}>
                           {ROLE_LABELS[u.role] || u.role}
                         </span>
                       </td>
                       <td className="col-optional-sm"><span className="mgmt-badge mgmt-badge--blue">{u.department_name || '-'}</span></td>
-                      <td className="col-optional-sm"><span style={{ fontSize: '0.8125rem', color: u.area_name ? '#334155' : '#cbd5e1' }}>{u.area_name || '-'}</span></td>
+                      <td className="col-optional-sm"><span style={{ fontSize: '0.8125rem', color: u.area_name ? 'var(--color-gray-700)' : 'var(--color-gray-400)' }}>{u.area_name || '-'}</span></td>
                       <td className="text-center">
                         <span className={`mgmt-badge ${u.is_active ? 'mgmt-badge--green' : 'mgmt-badge--red'}`}>
                           {u.is_active ? 'Activo' : 'Inactivo'}
@@ -327,8 +325,8 @@ export default function UserManagement() {
                   </div>
                   <label
                     title={form.role === 'jefe_area' ? 'Se asigna automáticamente con el rol Jefe de Área' : undefined}
-                    style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8125rem', color: '#334155', cursor: form.role === 'jefe_area' ? 'default' : 'pointer', padding: '0.625rem 0' }}>
-                    <input type="checkbox" checked={form.role === 'jefe_area' || form.es_jefe} disabled={form.role === 'jefe_area'} onChange={e => setForm({...form, es_jefe: e.target.checked})} style={{ accentColor: '#6366f1', width: '16px', height: '16px' }} />
+                    style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8125rem', color: 'var(--color-gray-700)', cursor: form.role === 'jefe_area' ? 'default' : 'pointer', padding: '0.625rem 0' }}>
+                    <input type="checkbox" checked={form.role === 'jefe_area' || form.es_jefe} disabled={form.role === 'jefe_area'} onChange={e => setForm({...form, es_jefe: e.target.checked})} style={{ accentColor: '#4E7E32', width: '16px', height: '16px' }} />
                     Es Jefe de Área
                   </label>
                 </div>
@@ -359,5 +357,5 @@ export default function UserManagement() {
   );
 }
 
-const labelStyle = { fontWeight: 600, fontSize: '0.75rem', color: '#475569', marginBottom: '0.375rem', display: 'block', textTransform: 'uppercase', letterSpacing: '0.03em' };
-const inputStyle = { width: '100%', padding: '0.625rem 0.875rem', border: '2px solid #e2e8f0', borderRadius: '8px', fontSize: '0.875rem', fontFamily: 'inherit', boxSizing: 'border-box' };
+const labelStyle = { fontWeight: 600, fontSize: '0.75rem', color: 'var(--color-gray-600)', marginBottom: '0.375rem', display: 'block', textTransform: 'uppercase', letterSpacing: '0.03em' };
+const inputStyle = { width: '100%', padding: '0.625rem 0.875rem', border: '2px solid var(--color-gray-200)', borderRadius: '8px', fontSize: '0.875rem', fontFamily: 'inherit', boxSizing: 'border-box' };

@@ -519,7 +519,7 @@ export default function Dashboard() {
                           </button>
                           {user && (user.role !== 'requester' || user.es_jefe) && (
                             <button type="button" className="btn-action-pill"
-                              style={{ background: '#eef2ff', color: '#6366f1' }}
+                              style={{ background: '#E8F5D6', color: '#2D4C1C' }}
                               onClick={() => setActiveAssignReq(req)} title="Asignar" aria-label="Asignar solicitud"><UserCheck size={14} /></button>
                           )}
                           {user && user.role !== 'requester' && (
@@ -551,8 +551,8 @@ export default function Dashboard() {
             const statusColors = {
               PENDIENTE: { bg: '#fef3c7', border: '#f59e0b', text: '#92400e' },
               ASIGNADA: { bg: '#dbeafe', border: '#3b82f6', text: '#1e40af' },
-              EN_PROCESO: { bg: '#e0e7ff', border: '#6366f1', text: '#4338ca' },
-              EN_PRUEBAS: { bg: '#fce7f3', border: '#ec4899', text: '#9d174d' },
+              EN_PROCESO: { bg: '#dbeafe', border: '#2563eb', text: '#1e40af' },
+              EN_PRUEBAS: { bg: '#ccfbf1', border: '#0d9488', text: '#115e59' },
               COMPLETADA: { bg: '#dcfce7', border: '#22c55e', text: '#166534' },
             };
             const sc = statusColors[status] || statusColors.PENDIENTE;

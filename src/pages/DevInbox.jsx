@@ -37,7 +37,7 @@ const STATUS_ORDER = ['PENDIENTE', 'ASIGNADA', 'EN_PROCESO', 'EN_PRUEBAS', 'COMP
 
 const COLUMN_CONFIG = [
   { key: 'PENDIENTE', label: 'Pendientes', icon: '', color: 'var(--color-info)', bg: 'var(--color-info-bg)' },
-  { key: 'ASIGNADA', label: 'Asignadas', icon: '', color: '#0369a1', bg: '#e0f2fe' },
+  { key: 'ASIGNADA', label: 'Asignadas', icon: '', color: 'var(--color-info)', bg: 'var(--color-info-bg)' },
   { key: 'EN_PROCESO', label: 'En Proceso', icon: '', color: 'var(--color-primary)', bg: 'var(--color-primary-bg)' },
   { key: 'EN_PRUEBAS', label: 'En Pruebas', icon: '', color: 'var(--color-accent)', bg: 'var(--color-accent-bg)' },
   { key: 'COMPLETADA', label: 'Completadas', icon: '', color: 'var(--color-success)', bg: 'var(--color-success-bg)' },

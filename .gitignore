@@ -3,5 +3,6 @@ dist/
 .env
 uploads/
 *.log
+*.dump
 static_analysis_semgrep_1/
 

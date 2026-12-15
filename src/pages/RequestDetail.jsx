@@ -98,7 +98,7 @@ export default function RequestDetail({ requestId: propRequestId, onClose, onUpd
   if (loading) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '300px', gap: '1rem', color: '#64748b' }}>
-        <div style={{ width: '36px', height: '36px', border: '3px solid #e2e8f0', borderTopColor: '#6366f1', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+        <div style={{ width: '36px', height: '36px', border: '3px solid #e2e8f0', borderTopColor: '#4E7E32', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
         <p style={{ fontWeight: 500, fontSize: '0.95rem' }}>Cargando detalle de la solicitud...</p>
       </div>
     );
@@ -673,10 +673,10 @@ export default function RequestDetail({ requestId: propRequestId, onClose, onUpd
             {/* AI Panel */}
             <div className="detail-card ai-panel">
               <div className="ai-panel-header">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3730a3" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2D4C1C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 2a4 4 0 0 1 4 4v1a2 2 0 0 1 2 2h1a2 2 0 0 1 2 2v1a2 2 0 0 1-2 2h-1a4 4 0 0 1-8 0H5a2 2 0 0 1-2-2v-1a2 2 0 0 1 2-2h1a2 2 0 0 1 2-2V6a4 4 0 0 1 4-4z" />
-                  <circle cx="9" cy="10" r="1" fill="#3730a3" />
-                  <circle cx="15" cy="10" r="1" fill="#3730a3" />
+                  <circle cx="9" cy="10" r="1" fill="#2D4C1C" />
+                  <circle cx="15" cy="10" r="1" fill="#2D4C1C" />
                 </svg>
                 <h3>Asistente IA</h3>
               </div>
@@ -729,7 +729,7 @@ export default function RequestDetail({ requestId: propRequestId, onClose, onUpd
                 )}
               </div>
 
-              <hr style={{ border: 'none', borderTop: '1px solid #e0e7ff', margin: '1rem 0' }} />
+              <hr style={{ border: 'none', borderTop: '1px solid #D4EBB4', margin: '1rem 0' }} />
 
               {/* Generación de Respuesta */}
               <div>
