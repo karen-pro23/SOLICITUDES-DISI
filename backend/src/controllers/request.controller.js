@@ -96,22 +96,48 @@ async function create(req, res, next) {
     if (isInternalMode) {
       request = await requestService.createInternal(body, req.user);
     } else {
-      const data = {
-        moduleId: parseInt(body.moduleId, 10),
-        systemId: parseInt(body.systemId, 10),
-        requestTypeId: parseInt(body.requestTypeId, 10),
-        priority: body.priority,
-        processDescription: body.processDescription,
-        currentBehavior: body.currentBehavior,
-        expectedBehavior: body.expectedBehavior,
-        extension: body.extension,
-      };
+      const requestTypeId = parseInt(body.requestTypeId, 10);
+      const isServiceTech = requestTypeId === 8;
+      const cleanEquipment = typeof body.equipment === 'string'
+        ? body.equipment.trim().slice(0, 200)
+        : '';
+      const cleanProcessDescription = typeof body.processDescription === 'string'
+        ? body.processDescription.trim()
+        : '';
+      const cleanCurrentBehavior = typeof body.currentBehavior === 'string'
+        ? body.currentBehavior.trim()
+        : '';
+      const cleanExpectedBehavior = typeof body.expectedBehavior === 'string'
+        ? body.expectedBehavior.trim()
+        : '';
 
-      // Validar campos obligatorios
-      if (!data.processDescription || !data.currentBehavior || !data.expectedBehavior) {
-        cleanupUploadedFiles(uploadedFiles);
-        return res.status(400).json({ error: 'Todos los campos de contexto son obligatorios' });
+      if (isServiceTech) {
+        if (!cleanEquipment) {
+          cleanupUploadedFiles(uploadedFiles);
+          return res.status(400).json({ error: 'Debe indicar el equipo que necesita reparación' });
+        }
+        if (cleanProcessDescription.length < 10) {
+          cleanupUploadedFiles(uploadedFiles);
+          return res.status(400).json({ error: 'La descripción del problema debe tener al menos 10 caracteres' });
+        }
+      } else {
+        if (!cleanProcessDescription || !cleanCurrentBehavior || !cleanExpectedBehavior) {
+          cleanupUploadedFiles(uploadedFiles);
+          return res.status(400).json({ error: 'Todos los campos de contexto son obligatorios' });
+        }
       }
+
+      const data = {
+        moduleId: isServiceTech ? null : parseInt(body.moduleId, 10),
+        systemId: isServiceTech ? null : (body.systemId ? parseInt(body.systemId, 10) : null),
+        requestTypeId,
+        priority: body.priority,
+        processDescription: cleanProcessDescription,
+        currentBehavior: cleanCurrentBehavior,
+        expectedBehavior: cleanExpectedBehavior,
+        extension: body.extension,
+        equipment: isServiceTech ? (cleanEquipment || null) : null,
+      };
 
       request = await requestService.create(data, req.user.userId, req.user.departmentId);
     }

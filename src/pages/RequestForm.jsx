@@ -34,6 +34,11 @@ import PublicHeader from '../components/PublicHeader';
 import ImagePreviewModal from '../components/ImagePreviewModal';
 import PdfPreviewModal from '../components/PdfPreviewModal';
 import LetterSendingAnimation from '../components/LetterSendingAnimation';
+import {
+  EQUIPMENT_OPTIONS,
+  EQUIPMENT_OTHER_VALUE,
+  formatEquipmentValue,
+} from '../constants/equipmentOptions';
 import './RequestForm.css';
 
 // ── Upload Limits & Allowed Types ──────────────────────────────
@@ -173,6 +178,8 @@ export default function RequestForm() {
     currentBehavior: '',
     expectedBehavior: '',
     extension: '',
+    equipmentType: '',
+    equipmentDetail: '',
   });
   const [personaFound, setPersonaFound] = useState(false);
   const [personaLoading, setPersonaLoading] = useState(false);
@@ -270,6 +277,9 @@ export default function RequestForm() {
             processDescription: r.process_description || '',
             currentBehavior: r.current_behavior || '',
             expectedBehavior: r.expected_behavior || '',
+            extension: r.extension || '',
+            equipmentType: '',
+            equipmentDetail: r.equipment || '',
           });
         })
         .catch(() => navigate('/solicitud'));
@@ -354,9 +364,12 @@ export default function RequestForm() {
     return errs;
   };
 
+  const isServiceTech = String(form.requestTypeId) === '8';
+  const isOtherEquipment = form.equipmentType === EQUIPMENT_OTHER_VALUE;
+
   const getStep2ErrorsMap = () => {
     const errs = {};
-    if (!form.moduleId && form.requestTypeId !== '8') {
+    if (!form.moduleId && !isServiceTech) {
       errs.moduleId = 'Seleccioná el Módulo o Sistema donde ocurrió la falla o necesidad.';
     }
     if (!form.requestTypeId) {
@@ -368,6 +381,20 @@ export default function RequestForm() {
   const getStep3ErrorsMap = () => {
     const errs = {};
     const pLen = form.processDescription.trim().length;
+
+    if (isServiceTech) {
+      if (!(form.equipmentType || '').trim()) {
+        errs.equipmentType = 'Seleccione el equipo que necesita reparación.';
+      }
+      if (isOtherEquipment && !(form.equipmentDetail || '').trim()) {
+        errs.equipmentDetail = 'Especifique el equipo que necesita reparación.';
+      }
+      if (pLen < 10) {
+        errs.processDescription = `Describa el problema del equipo (faltan ${10 - pLen} caracteres para llegar al mínimo de 10).`;
+      }
+      return errs;
+    }
+
     if (pLen < 10) {
       errs.processDescription = `Explicá qué trámite estabas haciendo (te faltan ${10 - pLen} caracteres para llegar al mínimo de 10).`;
     }
@@ -397,6 +424,8 @@ export default function RequestForm() {
     let val;
     if (type === 'email' || name === 'priority') {
       val = value.toLocaleLowerCase();
+    } else if (name === 'equipmentType') {
+      val = value;
     } else {
       val = value.toLocaleUpperCase();
     }
@@ -815,6 +844,8 @@ export default function RequestForm() {
       setAttemptedNext((prev) => ({ ...prev, 3: true }));
       setTouched((prev) => ({
         ...prev,
+        equipmentType: true,
+        equipmentDetail: true,
         processDescription: true,
         currentBehavior: true,
         expectedBehavior: true,
@@ -838,13 +869,17 @@ export default function RequestForm() {
       fd.append('apellido', form.apellido);
       fd.append('applicantEmail', form.applicantEmail);
       fd.append('departmentId', form.departmentId);
-      fd.append('moduleId', form.moduleId);
+      fd.append('moduleId', isServiceTech ? '' : form.moduleId);
       fd.append('requestTypeId', form.requestTypeId);
       fd.append('priority', form.priority);
       fd.append('processDescription', form.processDescription);
-      fd.append('currentBehavior', form.currentBehavior);
-      fd.append('expectedBehavior', form.expectedBehavior);
+      fd.append('currentBehavior', isServiceTech ? '' : form.currentBehavior);
+      fd.append('expectedBehavior', isServiceTech ? '' : form.expectedBehavior);
       if (form.extension) fd.append('extension', form.extension);
+      if (isServiceTech) {
+        const equipmentValue = formatEquipmentValue(form.equipmentType, form.equipmentDetail);
+        if (equipmentValue) fd.append('equipment', equipmentValue);
+      }
 
       for (const item of screenshots) fd.append('screenshots', item.file);
       for (const item of documents) fd.append('documents', item.file);
@@ -892,10 +927,14 @@ export default function RequestForm() {
       currentBehavior: '',
       expectedBehavior: '',
       extension: '',
+      equipmentType: '',
+      equipmentDetail: '',
     });
     setPersonaFound(false);
     setScreenshots([]);
     setDocuments([]);
+    setTouched({});
+    setAttemptedNext({});
   }
 
   const canSubmit = !isEditing && isValid && !submitting;
@@ -1346,7 +1385,7 @@ export default function RequestForm() {
                       )}
                     </div>
 
-                    {form.requestTypeId !== '8' && (
+                    {!isServiceTech && (
                     <div className="form-group">
                       <label htmlFor="moduleId">Módulo / Sistema Afectado *</label>
                       <select
@@ -1415,14 +1454,16 @@ export default function RequestForm() {
                     <span className="section-icon"><FileText size={18} /></span> Detalle del Caso y Evidencias
                   </h2>
                   <p className="section-desc">
-                    Explicá el contexto para que nuestro equipo pueda reproducir y resolver el requerimiento rápidamente.
+                    {isServiceTech
+                      ? 'Indique el equipo afectado y describa el problema para que soporte técnico pueda atender su solicitud.'
+                      : 'Explicá el contexto para que nuestro equipo pueda reproducir y resolver el requerimiento rápidamente.'}
                   </p>
 
                   {attemptedNext[3] && !isStep3Valid && (
                     <div className="validation-error-alert" role="alert">
                       <div className="validation-alert-header">
                         <span className="validation-alert-icon"><AlertTriangle size={16} /></span>
-                        <strong>Para finalizar la solicitud, completá los detalles obligatorios:</strong>
+                        <strong>Para finalizar la solicitud, complete los detalles obligatorios:</strong>
                       </div>
                       <ul className="validation-alert-list">
                         {Object.values(step3Errors).map((msg, idx) => (
@@ -1432,103 +1473,188 @@ export default function RequestForm() {
                     </div>
                   )}
 
-                  <div className="form-group">
-                    <label htmlFor="processDescription">
-                      1. ¿Qué proceso administrativo o trámite estabas realizando? *
-                    </label>
-                    <textarea
-                      id="processDescription"
-                      name="processDescription"
-                      value={form.processDescription}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                      rows={3}
-                      placeholder='Ej: "Registro de nómina mensual" o "Generación de reporte trimestral de caja"...'
-                      required
-                      aria-required="true"
-                      aria-describedby="desc-count"
-                      className={(touched.processDescription || attemptedNext[3]) && step3Errors.processDescription ? 'input-error' : undefined}
-                    />
-                    <div className="textarea-footer">
-                      <span id="desc-count" className={`char-count ${form.processDescription.length >= 10 ? 'is-valid-count' : ''}`}>
-                        {form.processDescription.length} / 10 caracteres mín.
-                      </span>
-                    </div>
-                    {(touched.processDescription || attemptedNext[3]) && step3Errors.processDescription && (
-                      <span className="field-error-text"><AlertTriangle size={13} /> {step3Errors.processDescription}</span>
-                    )}
-                  </div>
+                  {isServiceTech ? (
+                    <>
+                      <div className="form-row">
+                        <div className="form-group">
+                          <label htmlFor="equipmentType">¿Qué equipo necesita reparación? *</label>
+                          <select
+                            id="equipmentType"
+                            name="equipmentType"
+                            value={form.equipmentType}
+                            onChange={handleChange}
+                            onBlur={handleBlur}
+                            required
+                            aria-required="true"
+                            className={(touched.equipmentType || attemptedNext[3]) && step3Errors.equipmentType ? 'input-error' : undefined}
+                          >
+                            <option value="">-- Seleccione un equipo --</option>
+                            {EQUIPMENT_OPTIONS.map((opt) => (
+                              <option key={opt} value={opt}>
+                                {opt}
+                              </option>
+                            ))}
+                          </select>
+                          {(touched.equipmentType || attemptedNext[3]) && step3Errors.equipmentType && (
+                            <span className="field-error-text"><AlertTriangle size={13} /> {step3Errors.equipmentType}</span>
+                          )}
+                        </div>
 
-                  <div className="form-group">
-                    <label htmlFor="currentBehavior">
-                      2. Comportamiento Actual (¿Qué hace o muestra el sistema ahora?) *
-                    </label>
-                    <div className="quick-templates">
-                      <span className="template-label">Sugerencias rápidas:</span>
-                      <button
-                        type="button"
-                        className="template-chip"
-                        onClick={() => handleInsertTemplate('currentBehavior', 'El sistema muestra un mensaje de error en pantalla al hacer clic en guardar.')}
-                      >
-                        + Mensaje de error al guardar
-                      </button>
-                      <button
-                        type="button"
-                        className="template-chip"
-                        onClick={() => handleInsertTemplate('currentBehavior', 'La pantalla se queda cargando indefinidamente.')}
-                      >
-                        + Carga indefinida
-                      </button>
-                    </div>
-                    <textarea
-                      id="currentBehavior"
-                      name="currentBehavior"
-                      value={form.currentBehavior}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                      rows={3}
-                      placeholder='Ej: "Al presionar el botón Procesar, aparece un mensaje rojo que dice Error 500"...'
-                      required
-                      aria-required="true"
-                      aria-describedby="current-count"
-                      className={(touched.currentBehavior || attemptedNext[3]) && step3Errors.currentBehavior ? 'input-error' : undefined}
-                    />
-                    <div className="textarea-footer">
-                      <span id="current-count" className={`char-count ${form.currentBehavior.length >= 10 ? 'is-valid-count' : ''}`}>
-                        {form.currentBehavior.length} / 10 caracteres mín.
-                      </span>
-                    </div>
-                    {(touched.currentBehavior || attemptedNext[3]) && step3Errors.currentBehavior && (
-                      <span className="field-error-text"><AlertTriangle size={13} /> {step3Errors.currentBehavior}</span>
-                    )}
-                  </div>
+                        <div className="form-group">
+                          <label htmlFor="equipmentDetail">
+                            {isOtherEquipment
+                              ? 'Especifique el equipo *'
+                              : 'Detalle del equipo (modelo, ubicación o serial)'}
+                          </label>
+                          <input
+                            id="equipmentDetail"
+                            type="text"
+                            name="equipmentDetail"
+                            value={form.equipmentDetail}
+                            onChange={handleChange}
+                            onBlur={handleBlur}
+                            maxLength={150}
+                            required={isOtherEquipment}
+                            aria-required={isOtherEquipment}
+                            placeholder={
+                              isOtherEquipment
+                                ? 'Ej: Proyector de sala de reuniones, serial o ubicación...'
+                                : 'Ej: HP LaserJet Piso 3, serial o ubicación (opcional)'
+                            }
+                            className={(touched.equipmentDetail || attemptedNext[3]) && step3Errors.equipmentDetail ? 'input-error' : undefined}
+                          />
+                          {(touched.equipmentDetail || attemptedNext[3]) && step3Errors.equipmentDetail && (
+                            <span className="field-error-text"><AlertTriangle size={13} /> {step3Errors.equipmentDetail}</span>
+                          )}
+                        </div>
+                      </div>
 
-                  <div className="form-group">
-                    <label htmlFor="expectedBehavior">
-                      3. Comportamiento Esperado (¿Qué debería suceder?) *
-                    </label>
-                    <textarea
-                      id="expectedBehavior"
-                      name="expectedBehavior"
-                      value={form.expectedBehavior}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                      rows={3}
-                      placeholder='Ej: "Debería emitir el comprobante PDF con la firma y actualizar el saldo actual"...'
-                      required
-                      aria-required="true"
-                      aria-describedby="expected-count"
-                      className={(touched.expectedBehavior || attemptedNext[3]) && step3Errors.expectedBehavior ? 'input-error' : undefined}
-                    />
-                    <div className="textarea-footer">
-                      <span id="expected-count" className={`char-count ${form.expectedBehavior.length >= 10 ? 'is-valid-count' : ''}`}>
-                        {form.expectedBehavior.length} / 10 caracteres mín.
-                      </span>
-                    </div>
-                    {(touched.expectedBehavior || attemptedNext[3]) && step3Errors.expectedBehavior && (
-                      <span className="field-error-text"><AlertTriangle size={13} /> {step3Errors.expectedBehavior}</span>
-                    )}
-                  </div>
+                      <div className="form-group">
+                        <label htmlFor="processDescription">Descripción del problema *</label>
+                        <textarea
+                          id="processDescription"
+                          name="processDescription"
+                          value={form.processDescription}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          rows={4}
+                          placeholder="Ej: La impresora del 3er piso no enciende o muestra atasco de papel..."
+                          required
+                          aria-required="true"
+                          aria-describedby="desc-count"
+                          className={(touched.processDescription || attemptedNext[3]) && step3Errors.processDescription ? 'input-error' : undefined}
+                        />
+                        <div className="textarea-footer">
+                          <span id="desc-count" className={`char-count ${form.processDescription.trim().length >= 10 ? 'is-valid-count' : ''}`}>
+                            {form.processDescription.trim().length} / 10 caracteres mín.
+                          </span>
+                        </div>
+                        {(touched.processDescription || attemptedNext[3]) && step3Errors.processDescription && (
+                          <span className="field-error-text"><AlertTriangle size={13} /> {step3Errors.processDescription}</span>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="form-group">
+                        <label htmlFor="processDescription">
+                          1. ¿Qué proceso administrativo o trámite estabas realizando? *
+                        </label>
+                        <textarea
+                          id="processDescription"
+                          name="processDescription"
+                          value={form.processDescription}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          rows={3}
+                          placeholder='Ej: "Registro de nómina mensual" o "Generación de reporte trimestral de caja"...'
+                          required
+                          aria-required="true"
+                          aria-describedby="desc-count"
+                          className={(touched.processDescription || attemptedNext[3]) && step3Errors.processDescription ? 'input-error' : undefined}
+                        />
+                        <div className="textarea-footer">
+                          <span id="desc-count" className={`char-count ${form.processDescription.length >= 10 ? 'is-valid-count' : ''}`}>
+                            {form.processDescription.length} / 10 caracteres mín.
+                          </span>
+                        </div>
+                        {(touched.processDescription || attemptedNext[3]) && step3Errors.processDescription && (
+                          <span className="field-error-text"><AlertTriangle size={13} /> {step3Errors.processDescription}</span>
+                        )}
+                      </div>
+
+                      <div className="form-group">
+                        <label htmlFor="currentBehavior">
+                          2. Comportamiento Actual (¿Qué hace o muestra el sistema ahora?) *
+                        </label>
+                        <div className="quick-templates">
+                          <span className="template-label">Sugerencias rápidas:</span>
+                          <button
+                            type="button"
+                            className="template-chip"
+                            onClick={() => handleInsertTemplate('currentBehavior', 'El sistema muestra un mensaje de error en pantalla al hacer clic en guardar.')}
+                          >
+                            + Mensaje de error al guardar
+                          </button>
+                          <button
+                            type="button"
+                            className="template-chip"
+                            onClick={() => handleInsertTemplate('currentBehavior', 'La pantalla se queda cargando indefinidamente.')}
+                          >
+                            + Carga indefinida
+                          </button>
+                        </div>
+                        <textarea
+                          id="currentBehavior"
+                          name="currentBehavior"
+                          value={form.currentBehavior}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          rows={3}
+                          placeholder='Ej: "Al presionar el botón Procesar, aparece un mensaje rojo que dice Error 500"...'
+                          required
+                          aria-required="true"
+                          aria-describedby="current-count"
+                          className={(touched.currentBehavior || attemptedNext[3]) && step3Errors.currentBehavior ? 'input-error' : undefined}
+                        />
+                        <div className="textarea-footer">
+                          <span id="current-count" className={`char-count ${form.currentBehavior.length >= 10 ? 'is-valid-count' : ''}`}>
+                            {form.currentBehavior.length} / 10 caracteres mín.
+                          </span>
+                        </div>
+                        {(touched.currentBehavior || attemptedNext[3]) && step3Errors.currentBehavior && (
+                          <span className="field-error-text"><AlertTriangle size={13} /> {step3Errors.currentBehavior}</span>
+                        )}
+                      </div>
+
+                      <div className="form-group">
+                        <label htmlFor="expectedBehavior">
+                          3. Comportamiento Esperado (¿Qué debería suceder?) *
+                        </label>
+                        <textarea
+                          id="expectedBehavior"
+                          name="expectedBehavior"
+                          value={form.expectedBehavior}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          rows={3}
+                          placeholder='Ej: "Debería emitir el comprobante PDF con la firma y actualizar el saldo actual"...'
+                          required
+                          aria-required="true"
+                          aria-describedby="expected-count"
+                          className={(touched.expectedBehavior || attemptedNext[3]) && step3Errors.expectedBehavior ? 'input-error' : undefined}
+                        />
+                        <div className="textarea-footer">
+                          <span id="expected-count" className={`char-count ${form.expectedBehavior.length >= 10 ? 'is-valid-count' : ''}`}>
+                            {form.expectedBehavior.length} / 10 caracteres mín.
+                          </span>
+                        </div>
+                        {(touched.expectedBehavior || attemptedNext[3]) && step3Errors.expectedBehavior && (
+                          <span className="field-error-text"><AlertTriangle size={13} /> {step3Errors.expectedBehavior}</span>
+                        )}
+                      </div>
+                    </>
+                  )}
 
                   {/* Zona de Evidencias (Adjuntos) */}
                   {!isEditing && (

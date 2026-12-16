@@ -193,19 +193,37 @@ async function createRequest(req, res, next) {
       currentBehavior,
       expectedBehavior,
       extension,
+      equipment,
     } = req.body;
 
     if (!cedula || !nombre || !apellido || !applicantEmail || !departmentId) {
       return res.status(400).json({ error: 'Cédula, nombre, apellido, email y departamento son obligatorios' });
     }
 
-    if (!processDescription || !currentBehavior || !expectedBehavior) {
-      return res.status(400).json({ error: 'Todos los campos del contexto funcional son obligatorios' });
-    }
-
     const deptId = parseInt(departmentId, 10);
     const modId = moduleId ? parseInt(moduleId, 10) : null;
     const typeId = parseInt(requestTypeId, 10);
+    const isServiceTech = typeId === 8;
+    const cleanEquipment = typeof equipment === 'string' ? equipment.trim().slice(0, 200) : '';
+    const cleanProcessDescription = typeof processDescription === 'string' ? processDescription.trim() : '';
+    const cleanCurrentBehavior = typeof currentBehavior === 'string' ? currentBehavior.trim() : '';
+    const cleanExpectedBehavior = typeof expectedBehavior === 'string' ? expectedBehavior.trim() : '';
+
+    if (isServiceTech) {
+      if (!cleanEquipment) {
+        return res.status(400).json({ error: 'Debe indicar el equipo que necesita reparación' });
+      }
+      if (cleanProcessDescription.length < 10) {
+        return res.status(400).json({ error: 'La descripción del problema debe tener al menos 10 caracteres' });
+      }
+    } else {
+      if (!modId) {
+        return res.status(400).json({ error: 'Debe seleccionar el módulo o sistema afectado' });
+      }
+      if (!cleanProcessDescription || !cleanCurrentBehavior || !cleanExpectedBehavior) {
+        return res.status(400).json({ error: 'Todos los campos del contexto funcional son obligatorios' });
+      }
+    }
 
     // Buscar o crear persona por cédula (sin acentos, mayúsculas, con email)
     let personaResult = await pool.query(
@@ -244,13 +262,14 @@ async function createRequest(req, res, next) {
     const validPriority = ['baja', 'media', 'alta'].includes(rawPriority) ? rawPriority : 'media';
 
     const requestData = {
-      moduleId: modId,
+      moduleId: isServiceTech ? null : modId,
       requestTypeId: typeId,
       priority: validPriority,
-      processDescription: normalizeText(processDescription),
-      currentBehavior: normalizeText(currentBehavior),
-      expectedBehavior: normalizeText(expectedBehavior),
+      processDescription: normalizeText(cleanProcessDescription),
+      currentBehavior: cleanCurrentBehavior ? normalizeText(cleanCurrentBehavior) : '',
+      expectedBehavior: cleanExpectedBehavior ? normalizeText(cleanExpectedBehavior) : '',
       extension: extension || null,
+      equipment: isServiceTech && cleanEquipment ? normalizeText(cleanEquipment) : null,
     };
 
     const request = await requestService.create(requestData, userId, deptId);
@@ -307,6 +326,7 @@ async function searchRequests(req, res, next) {
 
     const result = await pool.query(
       `SELECT r.request_id, r.ticket_code, r.status, r.priority,
+              r.request_type_id, r.equipment,
               r.process_description, r.created_at,
               m.name AS module_name,
               rt.name AS request_type_name,
@@ -340,6 +360,7 @@ async function getRequestPublic(req, res, next) {
     const { id } = req.params;
     const result = await pool.query(
       `SELECT r.request_id, r.ticket_code, r.status, r.priority,
+              r.request_type_id, r.equipment,
               r.process_description, r.current_behavior, r.expected_behavior,
               r.rejection_reason, r.resolution_notes,
               r.ai_priority, r.ai_category, r.ai_module_suggested, r.ai_summary,

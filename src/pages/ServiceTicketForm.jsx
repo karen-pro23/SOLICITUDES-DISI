@@ -23,6 +23,11 @@ import PublicHeader from '../components/PublicHeader';
 import ImagePreviewModal from '../components/ImagePreviewModal';
 import PdfPreviewModal from '../components/PdfPreviewModal';
 import LetterSendingAnimation from '../components/LetterSendingAnimation';
+import {
+  EQUIPMENT_OPTIONS,
+  EQUIPMENT_OTHER_VALUE,
+  formatEquipmentValue,
+} from '../constants/equipmentOptions';
 import './RequestForm.css';
 
 // ── Upload Limits & Allowed Types ──────────────────────────────
@@ -107,6 +112,8 @@ export default function ServiceTicketForm() {
     departmentId: '',
     departmentName: '',
     extension: '',
+    equipmentType: '',
+    equipmentDetail: '',
     description: '',
   });
 
@@ -343,10 +350,18 @@ export default function ServiceTicketForm() {
     return errs;
   };
 
+  const isOtherEquipment = form.equipmentType === EQUIPMENT_OTHER_VALUE;
+
   const getStep2ErrorsMap = () => {
     const errs = {};
+    if (!form.equipmentType.trim()) {
+      errs.equipmentType = 'Seleccione el equipo que necesita reparación.';
+    }
+    if (isOtherEquipment && !form.equipmentDetail.trim()) {
+      errs.equipmentDetail = 'Especifique el equipo que necesita reparación.';
+    }
     const dLen = form.description.trim().length;
-    if (dLen < 10) errs.description = `Describí el problema o requerimiento técnico (te faltan ${10 - dLen} caracteres para llegar al mínimo de 10).`;
+    if (dLen < 10) errs.description = `Describa el problema o requerimiento técnico (faltan ${10 - dLen} caracteres para llegar al mínimo de 10).`;
     return errs;
   };
 
@@ -365,7 +380,8 @@ export default function ServiceTicketForm() {
         setPersonaFound(false);
       }
     }
-    setForm((prev) => ({ ...prev, [name]: value.toLocaleUpperCase() }));
+    const nextValue = name === 'equipmentType' ? value : value.toLocaleUpperCase();
+    setForm((prev) => ({ ...prev, [name]: nextValue }));
   }
 
   async function handleCedulaBlur(e) {
@@ -525,7 +541,7 @@ export default function ServiceTicketForm() {
     }
     if (!isStep2Valid) {
       setAttemptedNext((prev) => ({ ...prev, 2: true }));
-      setTouched((prev) => ({ ...prev, description: true }));
+      setTouched((prev) => ({ ...prev, equipmentType: true, equipmentDetail: true, description: true }));
       return;
     }
 
@@ -543,6 +559,7 @@ export default function ServiceTicketForm() {
         // El backend y el PDF esperan el cargo con la clave `position`.
         position: cargoValue ? cargoValue.trim() : null,
         extension: form.extension,
+        equipment: formatEquipmentValue(form.equipmentType, form.equipmentDetail),
         description: form.description,
       };
 
@@ -569,7 +586,7 @@ export default function ServiceTicketForm() {
     setCurrentStep(1);
     setForm({
       cedula: '', nombre: '', apellido: '', email: '', departmentId: '', departmentName: '',
-      extension: '', description: '',
+      extension: '', equipmentType: '', equipmentDetail: '', description: '',
     });
     // El cargo se reinicia acá también: un cargo que sobreviva al reset
     // atribuiría al siguiente solicitante el cargo del anterior.
@@ -1037,7 +1054,7 @@ export default function ServiceTicketForm() {
                       className="btn btn-primary btn-next-step"
                       onClick={handleNextStep}
                     >
-                      Continuar a Clasificación →
+                      Continuar a Detalle del Problema →
                     </button>
                   </div>
                 </section>
@@ -1066,6 +1083,60 @@ export default function ServiceTicketForm() {
                       </ul>
                     </div>
                   )}
+
+                  <div className="form-row">
+                    <div className="form-group">
+                      <label htmlFor="equipmentType">¿Qué equipo necesita reparación? *</label>
+                      <select
+                        id="equipmentType"
+                        name="equipmentType"
+                        value={form.equipmentType}
+                        onChange={handleChange}
+                        onBlur={handleBlur}
+                        required
+                        aria-required="true"
+                        className={(touched.equipmentType || attemptedNext[2]) && step2Errors.equipmentType ? 'input-error' : undefined}
+                      >
+                        <option value="">-- Seleccione un equipo --</option>
+                        {EQUIPMENT_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                      {(touched.equipmentType || attemptedNext[2]) && step2Errors.equipmentType && (
+                        <span className="field-error-text"><AlertTriangle size={13} /> {step2Errors.equipmentType}</span>
+                      )}
+                    </div>
+
+                    <div className="form-group">
+                      <label htmlFor="equipmentDetail">
+                        {isOtherEquipment
+                          ? 'Especifique el equipo *'
+                          : 'Detalle del equipo (modelo, ubicación o serial)'}
+                      </label>
+                      <input
+                        id="equipmentDetail"
+                        type="text"
+                        name="equipmentDetail"
+                        value={form.equipmentDetail}
+                        onChange={handleChange}
+                        onBlur={handleBlur}
+                        maxLength={150}
+                        required={isOtherEquipment}
+                        aria-required={isOtherEquipment}
+                        placeholder={
+                          isOtherEquipment
+                            ? 'Ej: Proyector de sala de reuniones, serial o ubicación...'
+                            : 'Ej: HP LaserJet Piso 3, serial o ubicación (opcional)'
+                        }
+                        className={(touched.equipmentDetail || attemptedNext[2]) && step2Errors.equipmentDetail ? 'input-error' : undefined}
+                      />
+                      {(touched.equipmentDetail || attemptedNext[2]) && step2Errors.equipmentDetail && (
+                        <span className="field-error-text"><AlertTriangle size={13} /> {step2Errors.equipmentDetail}</span>
+                      )}
+                    </div>
+                  </div>
 
                   <div className="form-group">
                     <label htmlFor="description">Descripción del Problema *</label>

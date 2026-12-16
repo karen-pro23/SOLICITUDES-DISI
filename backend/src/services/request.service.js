@@ -215,7 +215,8 @@ async function findAll(filters, userId, userRole, userDeptId, isBoss, isDeptBoss
       CAST(r.request_id AS TEXT) ILIKE $${idx} OR 
       creator.cedula ILIKE $${idx} OR 
       creator.full_name ILIKE $${idx} OR 
-      r.process_description ILIKE $${idx}
+      r.process_description ILIKE $${idx} OR 
+      r.equipment ILIKE $${idx}
     )`);
     values.push(`%${filters.search}%`);
     idx++;
@@ -454,10 +455,13 @@ async function resolveSystemForModule(db, { moduleId, systemId }) {
 }
 
 async function create(data, userId, userDeptId) {
-  const { requestTypeId, priority, processDescription, currentBehavior, expectedBehavior, extension } = data;
+  const { requestTypeId, priority, processDescription, currentBehavior, expectedBehavior, extension, equipment } = data;
   const cleanPriority = ['baja', 'media', 'alta'].includes((priority || '').toLowerCase().trim())
     ? priority.toLowerCase().trim()
     : 'media';
+  const cleanEquipment = typeof equipment === 'string' && equipment.trim()
+    ? equipment.trim().slice(0, 200)
+    : null;
 
   const resolved = await resolveSystemForModule(pool, {
     moduleId: data.moduleId,
@@ -466,11 +470,11 @@ async function create(data, userId, userDeptId) {
 
   const result = await pool.query(
     `INSERT INTO requests (created_by, department_id, module_id, system_id, request_type_id, priority,
-      process_description, current_behavior, expected_behavior, extension)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      process_description, current_behavior, expected_behavior, extension, equipment)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      RETURNING *`,
     [userId, userDeptId, resolved.moduleId, resolved.systemId, requestTypeId, cleanPriority,
-     processDescription, currentBehavior, expectedBehavior, extension || null]
+     processDescription, currentBehavior ?? '', expectedBehavior ?? '', extension || null, cleanEquipment]
   );
 
   return result.rows[0];

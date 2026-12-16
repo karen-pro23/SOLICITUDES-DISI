@@ -32,7 +32,7 @@ async function findAll(filters = {}) {
     values.push(filters.status);
   }
   if (filters.search) {
-    conditions.push(`(r.ticket_code ILIKE $${idx} OR creator.full_name ILIKE $${idx} OR creator.cedula ILIKE $${idx} OR r.process_description ILIKE $${idx} OR r.extension ILIKE $${idx})`);
+    conditions.push(`(r.ticket_code ILIKE $${idx} OR creator.full_name ILIKE $${idx} OR creator.cedula ILIKE $${idx} OR r.process_description ILIKE $${idx} OR r.extension ILIKE $${idx} OR r.equipment ILIKE $${idx})`);
     values.push(`%${filters.search}%`);
     idx++;
   }
@@ -263,7 +263,7 @@ function normalizeText(str) {
 // coincidir con MAX_CARGO_LENGTH del formulario de servicio técnico.
 const MAX_CARGO_LENGTH = 120;
 
-async function create({ cedula, nombre, apellido, email, departmentName, position, extension, assignedArea, serviceType, description, observations }) {
+async function create({ cedula, nombre, apellido, email, departmentName, position, extension, assignedArea, serviceType, description, observations, equipment }) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -400,6 +400,10 @@ async function create({ cedula, nombre, apellido, email, departmentName, positio
     // 6. Generar código de ticket
     const ticketCode = await generateCode();
 
+    const cleanEquipment = typeof equipment === 'string' && equipment.trim()
+      ? normalizeText(equipment).slice(0, 200)
+      : null;
+
     // 7. Insertar en requests con request_type_id = 8
     // position replica el MISMO canonicalPosition que se escribió en persona y
     // que quedó en cargos.name: los tres strings son idénticos. Es el snapshot
@@ -408,10 +412,10 @@ async function create({ cedula, nombre, apellido, email, departmentName, positio
       `INSERT INTO requests
         (ticket_code, request_type_id, department_id, created_by, status,
          process_description, current_behavior, expected_behavior,
-         extension, position, service_type, priority)
+         extension, position, service_type, priority, equipment)
        VALUES ($1, $2, $3, $4, 'PENDIENTE',
          $5, $6, $7,
-         $8, $9, $10, 'media')
+         $8, $9, $10, 'media', $11)
        RETURNING *`,
       [
         ticketCode,
@@ -424,6 +428,7 @@ async function create({ cedula, nombre, apellido, email, departmentName, positio
         extension || null,
         canonicalPosition,
         serviceType || null,
+        cleanEquipment,
       ]
     );
 

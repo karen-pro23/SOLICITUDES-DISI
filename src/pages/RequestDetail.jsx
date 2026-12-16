@@ -428,10 +428,20 @@ export default function RequestDetail({ requestId: propRequestId, onClose, onUpd
             </div>
 
             <div className="detail-meta">
-              <div className="meta-item">
-                <span className="meta-label">Módulo</span>
-                <span className="meta-value">{request.module_name}</span>
-              </div>
+              {request.module_name && (
+                <div className="meta-item">
+                  <span className="meta-label">Módulo</span>
+                  <span className="meta-value">{request.module_name}</span>
+                </div>
+              )}
+              {request.equipment && (
+                <div className="meta-item">
+                  <span className="meta-label">Equipo a reparar</span>
+                  <span className="meta-value" style={{ fontWeight: 700, color: '#0369a1' }}>
+                    {request.equipment}
+                  </span>
+                </div>
+              )}
               <div className="meta-item">
                 <span className="meta-label">Tipo</span>
                 <span className="meta-value">{request.request_type_name}</span>
@@ -483,19 +493,23 @@ export default function RequestDetail({ requestId: propRequestId, onClose, onUpd
             </div>
 
             <div className="detail-section">
-              <h3>Proceso Administrativo</h3>
+              <h3>{Number(request.request_type_id) === 8 || isSupportRequest(request) ? 'Descripción del Problema' : 'Proceso Administrativo'}</h3>
               <p>{request.process_description}</p>
             </div>
 
-            <div className="detail-section">
-              <h3>Comportamiento Actual</h3>
-              <p>{request.current_behavior}</p>
-            </div>
+            {request.current_behavior && request.current_behavior.trim() && (
+              <div className="detail-section">
+                <h3>Comportamiento Actual</h3>
+                <p>{request.current_behavior}</p>
+              </div>
+            )}
 
-            <div className="detail-section">
-              <h3>Comportamiento Esperado</h3>
-              <p>{request.expected_behavior}</p>
-            </div>
+            {request.expected_behavior && request.expected_behavior.trim() && (
+              <div className="detail-section">
+                <h3>Comportamiento Esperado</h3>
+                <p>{request.expected_behavior}</p>
+              </div>
+            )}
 
             {request.rejection_reason && (
               <div className="detail-section detail-rejection">
@@ -530,6 +544,12 @@ export default function RequestDetail({ requestId: propRequestId, onClose, onUpd
                   )}
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', fontSize: '0.875rem' }}>
+                  {request.equipment && (
+                    <div style={{ gridColumn: '1 / -1' }}>
+                      <strong>Equipo a reparar:</strong>{' '}
+                      <span style={{ fontWeight: 600, color: '#0369a1' }}>{request.equipment}</span>
+                    </div>
+                  )}
                   {request.asset_consecutive && (
                     <div>
                       <strong>N° de Bien:</strong>{' '}

@@ -180,11 +180,16 @@ export default function SearchRequests() {
                     </span>
                     <span style={{ margin: '0 0.5rem', color: '#cbd5e1' }}>·</span>
                     <span style={{ fontSize: '0.85rem', color: '#64748b' }}>
-                      {r.module_name}
+                      {r.module_name || r.request_type_name}
                     </span>
                   </div>
                   <StatusBadge status={r.status} />
                 </div>
+                {r.equipment && (
+                  <div style={{ fontSize: '0.8125rem', color: '#0369a1', fontWeight: 600, marginBottom: '0.35rem' }}>
+                    Equipo a reparar: {r.equipment}
+                  </div>
+                )}
                 <p style={{ fontSize: '0.875rem', color: '#475569', margin: '0.5rem 0', lineHeight: 1.6 }}>
                   {r.process_description?.substring(0, 150)}{r.process_description?.length > 150 ? '...' : ''}
                 </p>
@@ -231,10 +236,18 @@ export default function SearchRequests() {
             </h2>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '1.5rem' }}>
-              <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
-                <div style={{ fontSize: '0.6875rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Módulo</div>
-                <div style={{ fontWeight: 600, color: '#334155', marginTop: '0.2rem' }}>{selectedRequest.request.module_name}</div>
-              </div>
+              {selectedRequest.request.module_name && (
+                <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                  <div style={{ fontSize: '0.6875rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Módulo</div>
+                  <div style={{ fontWeight: 600, color: '#334155', marginTop: '0.2rem' }}>{selectedRequest.request.module_name}</div>
+                </div>
+              )}
+              {selectedRequest.request.equipment && (
+                <div style={{ background: '#f0f9ff', padding: '0.75rem', borderRadius: '10px', border: '1px solid #bae6fd' }}>
+                  <div style={{ fontSize: '0.6875rem', color: '#0369a1', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Equipo a reparar</div>
+                  <div style={{ fontWeight: 700, color: '#0c4a6e', marginTop: '0.2rem' }}>{selectedRequest.request.equipment}</div>
+                </div>
+              )}
               <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
                 <div style={{ fontSize: '0.6875rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Tipo</div>
                 <div style={{ fontWeight: 600, color: '#334155', marginTop: '0.2rem' }}>{selectedRequest.request.request_type_name}</div>
@@ -266,26 +279,30 @@ export default function SearchRequests() {
             <div style={{ marginBottom: '1.25rem' }}>
               <h4 style={{ fontSize: '0.75rem', color: '#0369a1', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.375rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 <span style={{ width: '3px', height: '14px', background: 'linear-gradient(180deg, #0369a1, #0ea5e9)', borderRadius: '2px', display: 'inline-block' }} />
-                Proceso Administrativo
+                {Number(selectedRequest.request.request_type_id) === 8 || selectedRequest.request.equipment ? 'Descripción del Problema' : 'Proceso Administrativo'}
               </h4>
               <p style={{ color: '#334155', lineHeight: 1.7, fontSize: '0.9375rem' }}>{selectedRequest.request.process_description}</p>
             </div>
 
-            <div style={{ marginBottom: '1.25rem' }}>
-              <h4 style={{ fontSize: '0.75rem', color: '#0369a1', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.375rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <span style={{ width: '3px', height: '14px', background: 'linear-gradient(180deg, #0369a1, #0ea5e9)', borderRadius: '2px', display: 'inline-block' }} />
-                Comportamiento Actual
-              </h4>
-              <p style={{ color: '#334155', lineHeight: 1.7, fontSize: '0.9375rem' }}>{selectedRequest.request.current_behavior}</p>
-            </div>
+            {selectedRequest.request.current_behavior && selectedRequest.request.current_behavior.trim() && (
+              <div style={{ marginBottom: '1.25rem' }}>
+                <h4 style={{ fontSize: '0.75rem', color: '#0369a1', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.375rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <span style={{ width: '3px', height: '14px', background: 'linear-gradient(180deg, #0369a1, #0ea5e9)', borderRadius: '2px', display: 'inline-block' }} />
+                  Comportamiento Actual
+                </h4>
+                <p style={{ color: '#334155', lineHeight: 1.7, fontSize: '0.9375rem' }}>{selectedRequest.request.current_behavior}</p>
+              </div>
+            )}
 
-            <div style={{ marginBottom: '1.5rem' }}>
-              <h4 style={{ fontSize: '0.75rem', color: '#0369a1', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.375rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <span style={{ width: '3px', height: '14px', background: 'linear-gradient(180deg, #0369a1, #0ea5e9)', borderRadius: '2px', display: 'inline-block' }} />
-                Comportamiento Esperado
-              </h4>
-              <p style={{ color: '#334155', lineHeight: 1.7, fontSize: '0.9375rem' }}>{selectedRequest.request.expected_behavior}</p>
-            </div>
+            {selectedRequest.request.expected_behavior && selectedRequest.request.expected_behavior.trim() && (
+              <div style={{ marginBottom: '1.5rem' }}>
+                <h4 style={{ fontSize: '0.75rem', color: '#0369a1', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.375rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <span style={{ width: '3px', height: '14px', background: 'linear-gradient(180deg, #0369a1, #0ea5e9)', borderRadius: '2px', display: 'inline-block' }} />
+                  Comportamiento Esperado
+                </h4>
+                <p style={{ color: '#334155', lineHeight: 1.7, fontSize: '0.9375rem' }}>{selectedRequest.request.expected_behavior}</p>
+              </div>
+            )}
 
             {/* Motivo de rechazo */}
             {selectedRequest.request.rejection_reason && (

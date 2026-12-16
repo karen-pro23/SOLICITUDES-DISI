@@ -127,10 +127,15 @@ async function create(req, res, next) {
     // El cargo se acepta en el payload con la clave `position` (no `cargo`) para
     // respetar el contrato de serviceTicketPdf.service.js, que lee ticket.position.
     // Es opcional: si no viene, el servicio lo guarda como NULL.
-    const { cedula, nombre, apellido, email, departmentName, position, extension, description, observations } = req.body;
+    const { cedula, nombre, apellido, email, departmentName, position, extension, description, observations, equipment } = req.body;
 
     if (!cedula || !nombre || !apellido || !email) {
       return res.status(400).json({ error: 'Cédula, nombre, apellido y correo son obligatorios' });
+    }
+
+    const cleanEquipment = typeof equipment === 'string' ? equipment.trim().slice(0, 200) : '';
+    if (!cleanEquipment) {
+      return res.status(400).json({ error: 'Debe indicar el equipo que necesita reparación' });
     }
 
     if (!description || description.trim().length < 10) {
@@ -144,6 +149,7 @@ async function create(req, res, next) {
       extension: extension || null,
       description: description.trim(),
       observations: observations || null,
+      equipment: cleanEquipment,
     });
 
     res.status(201).json({ ticket });

@@ -321,7 +321,7 @@ export default function ServiceTicketDashboard() {
         <>
           {/* Toolbar */}
           <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
-            <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar ticket, cédula, nombre..."
+            <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar ticket, cédula, nombre, equipo..."
               style={{ flex: 1, minWidth: '200px', padding: '0.5rem 0.875rem', border: '1px solid #e2e8f0', borderRadius: '10px', fontSize: '0.8125rem' }} />
             <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)}
               style={{ padding: '0.5rem 2rem 0.5rem 0.75rem', border: '1px solid #e2e8f0', borderRadius: '10px', fontSize: '0.8125rem', background: 'white' }}>
@@ -347,6 +347,7 @@ export default function ServiceTicketDashboard() {
                       {[
                         { label: 'Ticket' },
                         { label: 'Solicitante' },
+                        { label: 'Equipo', cls: 'col-optional' },
                         { label: 'Ext.', cls: 'col-optional' },
                         { label: 'N° Bien', cls: 'col-optional' },
                         { label: 'Estado' },
@@ -377,6 +378,11 @@ export default function ServiceTicketDashboard() {
                               <div style={{ fontSize: '0.7rem', color: '#475569', fontFamily: 'monospace', fontWeight: 500 }}>C.I. {t.requester_cedula}</div>
                             )}
                             <div style={{ fontSize: '0.6875rem', color: '#94a3b8' }}>{t.department_name || ''}</div>
+                          </td>
+                          <td className="col-optional">
+                            <span style={{ fontSize: '0.8125rem', color: t.equipment ? '#0f172a' : '#94a3b8', fontWeight: t.equipment ? 500 : 400 }}>
+                              {t.equipment || '—'}
+                            </span>
                           </td>
                           <td className="col-optional"><code style={{ fontSize: '0.75rem', color: '#2D4C1C', background: '#E8F5D6', padding: '0.1rem 0.375rem', borderRadius: '4px' }}>{t.extension || '-'}</code></td>
                           <td className="col-optional"><code style={{ fontSize: '0.75rem', color: t.asset_consecutive ? '#0284c7' : '#94a3b8', background: t.asset_consecutive ? '#f0f9ff' : '#f8fafc', padding: '0.1rem 0.375rem', borderRadius: '4px' }}>{t.asset_consecutive || '—'}</code></td>
