@@ -6,6 +6,13 @@ import react from '@vitejs/plugin-react';
 // En local (pnpm dev / vite preview) cae a http://localhost:3001.
 const API_TARGET = process.env.API_PROXY_TARGET || 'http://localhost:3001';
 
+// Hosts permitidos por Vite (>=5.4.12). Va detrás de nginx (NginxProxyGuard),
+// que envía el Host real (ej. solicitudes.local), así que por defecto permitimos
+// cualquiera. Para restringir: ALLOWED_HOSTS="solicitudes.local,otro.local".
+const allowedHosts = process.env.ALLOWED_HOSTS
+  ? process.env.ALLOWED_HOSTS.split(',').map((h) => h.trim()).filter(Boolean)
+  : true;
+
 const proxy = {
   '/api': {
     target: API_TARGET,
@@ -24,6 +31,7 @@ export default defineConfig({
     port: 5271,
     strictPort: true,
     proxy,
+    allowedHosts,
   },
   // Servidor de producción sin nginx: `vite preview` sirve dist/ y hace el proxy
   preview: {
@@ -31,5 +39,6 @@ export default defineConfig({
     port: 7000,
     strictPort: true,
     proxy,
+    allowedHosts,
   },
 });
