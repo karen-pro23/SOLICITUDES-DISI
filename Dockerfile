@@ -14,8 +14,10 @@ COPY public ./public
 
 RUN npm run build
 
-FROM nginx:1.27-alpine
-COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+FROM alpine:3.20
+RUN apk add --no-cache nginx
+COPY docker/nginx.conf /etc/nginx/http.d/default.conf
 COPY --from=build /web/dist /usr/share/nginx/html
 
-EXPOSE 80
+EXPOSE 7000
+CMD ["nginx", "-g", "daemon off;"]
