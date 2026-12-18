@@ -27,4 +27,8 @@ COPY --from=build /web/dist ./dist
 
 EXPOSE 7000
 
-CMD ["npx", "vite", "preview", "--host", "0.0.0.0", "--port", "7000"]
+# Ejecutamos el binario de vite directamente (sin npx, que intentaría resolverse por red)
+HEALTHCHECK --interval=10s --timeout=5s --retries=12 --start-period=15s \
+  CMD wget -q -O - http://127.0.0.1:7000/ >/dev/null || exit 1
+
+CMD ["node", "node_modules/vite/bin/vite.js", "preview", "--host", "0.0.0.0", "--port", "7000"]
