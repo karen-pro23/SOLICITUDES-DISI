@@ -61,7 +61,7 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - "${WEB_PORT:-7000}:80"
+      - "${WEB_PORT:-7000}:7000"
     restart: unless-stopped
 
 volumes:
