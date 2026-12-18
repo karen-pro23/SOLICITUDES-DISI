@@ -17,17 +17,22 @@ Router, e incluye los archivos estáticos como `dist/downloads/*.apk`.
 
 ## Puertos
 
-| Servicio | Host (local) | Contenedor |
+| Servicio | Host | Contenedor |
 |---|---|---|
-| web (Vite preview) | `127.0.0.1:7000` | `7000` |
-| backend (Express) | `127.0.0.1:7001` | `3001` |
+| web (Vite preview) | `0.0.0.0:7000` | `7000` |
+| backend (Express) | `0.0.0.0:7001` | `3001` |
 | db (PostgreSQL) | no publicado (red interna) | `5432` |
 
 > La base de datos **no** se publica al host para evitar choques con otros
 > proyectos que ya usan el `5432` local. Si la necesitas desde fuera, agrega
 > `ports: ["127.0.0.1:5439:5432"]` al servicio `db`.
 
-Se pueden sobreescribir con `WEB_PORT` / `API_PORT`.
+Se pueden sobreescribir con `BIND_IP` / `WEB_PORT` / `API_PORT`:
+
+- `BIND_IP` (por defecto `0.0.0.0`): interfaz del host donde se publican los puertos.
+  - `0.0.0.0` → accesible por la IP del servidor en la LAN (ej. `http://192.168.15.137:7000`).
+  - `127.0.0.1` → solo loopback (útil si lo expone otro proxy como NginxProxyGuard).
+- Ejemplo restringido: `BIND_IP=127.0.0.1 WEB_PORT=7000 podman-compose up -d`.
 
 ## Levantar con podman / docker
 
