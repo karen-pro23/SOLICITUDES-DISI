@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
-# Frontend: build con Vite y sirve dist con nginx (proxy /api y /uploads al backend)
+# Frontend: build con Vite y sirve dist con Caddy (proxy /api y /uploads al backend)
 
-FROM node:22-alpine AS build
+FROM docker.io/library/node:22-alpine AS build
 WORKDIR /web
 
 COPY package.json package-lock.json ./
@@ -14,10 +14,8 @@ COPY public ./public
 
 RUN npm run build
 
-FROM alpine:3.20
-RUN apk add --no-cache nginx
-COPY docker/nginx.conf /etc/nginx/http.d/default.conf
-COPY --from=build /web/dist /usr/share/nginx/html
+FROM docker.io/library/caddy:alpine
+COPY docker/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /web/dist /usr/share/caddy
 
 EXPOSE 7000
-CMD ["nginx", "-g", "daemon off;"]
