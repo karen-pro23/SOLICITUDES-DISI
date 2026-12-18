@@ -30,10 +30,17 @@ async function seed() {
     // Admin user
     const passwordHash = await bcrypt.hash('admin123', 10);
     await client.query(
-      `INSERT INTO users (full_name, email, password_hash, role, department_id)
-       VALUES ($1, $2, $3, $4, (SELECT department_id FROM departments WHERE code = 'CONTPRES'))
+      `INSERT INTO users (full_name, email, username, password_hash, role, department_id)
+       VALUES ($1, $2, $3, $4, $5, (SELECT department_id FROM departments WHERE code = 'CONTPRES'))
        ON CONFLICT (email) DO NOTHING`,
-      ['Administrador', 'admin@sistema.gov', passwordHash, 'admin']
+      ['Administrador', 'admin@sistema.gov', 'admin', passwordHash, 'admin']
+    );
+    // El login es por username; la migración 020 solo completa los usuarios
+    // que ya existían. Si el seed corre después, el admin quedaría sin username.
+    await client.query(
+      `UPDATE users SET username = 'admin'
+       WHERE email = $1 AND username IS NULL`,
+      ['admin@sistema.gov']
     );
 
     // Modules (sistemas que gestiona el equipo de desarrollo)

@@ -1,0 +1,14 @@
+.git
+.atl
+node_modules
+dist
+android
+backups
+docs
+odd
+uploads
+static_analysis_semgrep_1
+appsolicitudes
+Appsolicitudes
+*.log
+.env
