@@ -44,7 +44,7 @@ services:
       - uploads_data:/app/uploads
       - upload_tmp_data:/app/backend/uploads/tmp
     ports:
-      - "${API_PORT:-7001}:3001"
+      - "127.0.0.1:${API_PORT:-7001}:3001"
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:3001/api/health >/dev/null || exit 1"]
       interval: 10s
@@ -53,6 +53,8 @@ services:
       start_period: 25s
     restart: unless-stopped
 
+  # Frontend servido con Vite preview (sin nginx). El proxy /api y /uploads
+  # apunta al servicio `backend` vía API_PROXY_TARGET.
   web:
     build:
       context: .
@@ -60,8 +62,10 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    environment:
+      API_PROXY_TARGET: http://backend:3001
     ports:
-      - "${WEB_PORT:-7000}:7000"
+      - "127.0.0.1:${WEB_PORT:-7000}:7000"
     restart: unless-stopped
 
 volumes:
