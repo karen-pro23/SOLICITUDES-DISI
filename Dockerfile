@@ -15,14 +15,14 @@ COPY public ./public
 
 RUN npm run build
 
-FROM node:22-alpine
+FROM node:22-alpine AS runtime
 WORKDIR /web
 ENV NODE_ENV=production
 
-# Vite preview está en devDependencies; se necesita en runtime para servir el build
-COPY package.json package-lock.json vite.config.js ./
-RUN npm install --no-audit --no-fund
-
+# Vite preview está en devDependencies: reutilizamos los node_modules del build
+# (así no dependemos de NODE_ENV=production, que omitiría vite al instalar).
+COPY vite.config.js package.json ./
+COPY --from=build /web/node_modules ./node_modules
 COPY --from=build /web/dist ./dist
 
 EXPOSE 7000
